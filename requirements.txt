@@ -8,3 +8,4 @@ langchain-text-splitters==1.1.2
 openai==3.22.1
 faiss-cpu==1.15.1
 tiktoken==0.14.0
+langchain-google-genai
