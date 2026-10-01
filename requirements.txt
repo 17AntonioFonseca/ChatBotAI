@@ -1,0 +1,10 @@
+streamlit==1.64.0
+pdfplumber==0.11.10
+langchain==1.4.3
+langchain-openai==1.6.7
+langchain-community==0.4.2
+langchain-core==1.6.6
+langchain-text-splitters==1.1.2
+openai==3.22.1
+faiss-cpu==1.15.1
+tiktoken==0.14.0
