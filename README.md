@@ -4,7 +4,8 @@ A web app that lets you upload a PDF and ask questions about it. Answers are gen
 
 Built as a learning project while following the *Generative AI for Beginners* course on Udemy (Aakriti E-Learning). The original course code used the OpenAI API; I adapted it to run on the **Gemini API free tier**, so it can be used without paid credits.
 
-<img width="1919" height="1199" alt="Screenshot_1" src="https://github.com/user-attachments/assets/03a06921-9339-4a4b-b4fb-057360e88d18" />
+<img width="1919" height="1199" alt="Screenshot_1" src="https://github.com/user-attachments/assets/8fbdb6a8-2401-411b-9bbc-8fd4e7d81557" />
+
 
 ## Features
 
