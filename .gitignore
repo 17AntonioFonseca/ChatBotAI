@@ -1,5 +1,16 @@
+# Ambientes e IDE
 .venv/
 .idea/
+.vscode/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+
+# Segredos: nunca no git
 .env
+.streamlit/secrets.toml
+
+# Estado local de ferramentas
+.claude/
+.remember/
+design-system/

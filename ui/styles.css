@@ -1,0 +1,190 @@
+/* Docu Chat — estilo minimalista com movimento discreto (claro/escuro via variáveis --dc-*). */
+
+:root {
+  /* --dc-accent / --dc-ink / --dc-bg são definidas por ui/components.py conforme o tema ativo */
+  --dc-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --dc-serif: "Fraunces", Georgia, "Times New Roman", serif;
+}
+
+/* ---------- Fundo: malha suave que deriva muito devagar ---------- */
+.stApp {
+  background:
+    radial-gradient(60rem 40rem at 12% -10%, color-mix(in srgb, var(--dc-accent) 9%, transparent), transparent 60%),
+    radial-gradient(50rem 36rem at 105% 8%, color-mix(in srgb, var(--dc-accent) 5%, transparent), transparent 62%),
+    var(--dc-bg);
+  background-attachment: fixed;
+  animation: dc-drift 38s ease-in-out infinite alternate;
+  background-size: 140% 140%, 140% 140%, auto;
+}
+@keyframes dc-drift {
+  from { background-position: 0% 0%, 100% 0%, 0 0; }
+  to   { background-position: 12% 8%, 88% 10%, 0 0; }
+}
+
+.stMainBlockContainer { max-width: 46rem; padding-top: 3.2rem; }
+header[data-testid="stHeader"] { background: transparent; }
+
+/* ---------- Entrada suave de qualquer bloco novo ---------- */
+@keyframes dc-rise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+/* ---------- Hero ---------- */
+.dc-hero, .dc-greet { text-align: center; padding: 3.5rem 0 1rem; }
+.dc-greet { padding-top: 1.4rem; }
+
+.dc-title {
+  font-family: var(--dc-serif);
+  font-weight: 350;
+  font-size: clamp(2rem, 5.2vw, 3.1rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 1.4rem auto 0;
+  max-width: 16ch;
+  animation: dc-rise 0.9s var(--dc-ease) 0.15s both;
+}
+.dc-title--sm { font-size: clamp(1.5rem, 3.6vw, 2.1rem); max-width: none; margin-top: 1rem; }
+.dc-title em {
+  font-style: italic;
+  color: var(--dc-accent);
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
+  animation: dc-underline 1.1s var(--dc-ease) 0.9s forwards;
+}
+@keyframes dc-underline { to { background-size: 100% 1.5px; } }
+
+.dc-sub {
+  color: color-mix(in srgb, var(--dc-ink) 62%, transparent);
+  max-width: 34rem;
+  margin: 1rem auto 0;
+  line-height: 1.6;
+  animation: dc-rise 0.9s var(--dc-ease) 0.3s both;
+}
+
+.dc-feats {
+  list-style: none; padding: 0 !important; margin: 2.4rem 0 0 !important;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.8rem;
+}
+.dc-feats li {
+  padding: 1rem 1.1rem; text-align: left; border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--dc-ink) 9%, transparent);
+  background: color-mix(in srgb, var(--dc-ink) 2.5%, transparent);
+  transition: transform 0.35s var(--dc-ease), border-color 0.35s, background 0.35s;
+  animation: dc-rise 0.8s var(--dc-ease) both;
+}
+.dc-feats li:nth-child(1) { animation-delay: 0.45s; }
+.dc-feats li:nth-child(2) { animation-delay: 0.55s; }
+.dc-feats li:nth-child(3) { animation-delay: 0.65s; }
+.dc-feats li:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--dc-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--dc-accent) 6%, transparent);
+}
+.dc-feats b { display: block; font-weight: 500; margin-bottom: 0.2rem; }
+.dc-feats span { font-size: 0.86rem; color: color-mix(in srgb, var(--dc-ink) 58%, transparent); }
+
+/* ---------- Orbe ---------- */
+.dc-orb {
+  position: relative; width: 9rem; height: 9rem; margin: 0 auto; border-radius: 50%;
+  isolation: isolate; animation: dc-float 7s ease-in-out infinite, dc-fade 1.2s var(--dc-ease) both;
+}
+.dc-orb--sm { width: 4.6rem; height: 4.6rem; }
+.dc-orb i {
+  position: absolute; inset: 0; border-radius: 50%; filter: blur(16px); opacity: 0.85; mix-blend-mode: var(--dc-blend, screen);
+}
+.dc-orb i:nth-child(1) {
+  background: radial-gradient(circle at 30% 30%, var(--dc-accent), transparent 62%);
+  animation: dc-spin 14s linear infinite;
+}
+.dc-orb i:nth-child(2) {
+  background: radial-gradient(circle at 70% 60%, color-mix(in srgb, var(--dc-accent) 55%, #7c6cf0), transparent 60%);
+  animation: dc-spin 19s linear infinite reverse;
+}
+.dc-orb i:nth-child(3) {
+  inset: 22%; filter: blur(10px);
+  background: radial-gradient(circle, color-mix(in srgb, var(--dc-accent) 40%, #fff), transparent 70%);
+  animation: dc-breathe 5s ease-in-out infinite;
+}
+@keyframes dc-spin    { to { transform: rotate(360deg); } }
+@keyframes dc-float   { 50% { transform: translateY(-9px); } }
+@keyframes dc-breathe { 50% { transform: scale(1.22); opacity: 0.6; } }
+@keyframes dc-fade    { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; } }
+
+/* ---------- Mensagens ---------- */
+[data-testid="stChatMessage"] {
+  background: transparent; padding: 0.9rem 0; gap: 0.9rem;
+  animation: dc-rise 0.55s var(--dc-ease) both;
+}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+  background: color-mix(in srgb, var(--dc-ink) 4%, transparent);
+  border-radius: 1.2rem; padding: 0.9rem 1.1rem; margin: 0.4rem 0;
+}
+[data-testid="stChatMessage"] p { line-height: 1.7; }
+
+/* ---------- Caixa de escrita: anel âmbar ao focar ---------- */
+[data-testid="stChatInput"] {
+  border-radius: 1.6rem;
+  border: 1px solid color-mix(in srgb, var(--dc-ink) 12%, transparent);
+  background: color-mix(in srgb, var(--dc-bg) 88%, var(--dc-ink) 4%);
+  box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--dc-ink) 55%, transparent);
+  transition: border-color 0.3s, box-shadow 0.4s var(--dc-ease), transform 0.4s var(--dc-ease);
+}
+[data-testid="stChatInput"]:focus-within {
+  border-color: color-mix(in srgb, var(--dc-accent) 70%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--dc-accent) 16%, transparent),
+    0 18px 40px -20px color-mix(in srgb, var(--dc-accent) 60%, transparent);
+  transform: translateY(-1px);
+}
+[data-testid="stChatInput"] textarea { background: transparent; }
+[data-testid="stChatInput"] textarea:focus-visible { outline: none; } /* o anel já está no contentor */
+[data-testid="stBottom"] > div { background: linear-gradient(transparent, var(--dc-bg) 38%); }
+
+/* ---------- Botões, pills, expanders ---------- */
+.stButton button, .stDownloadButton button, [data-testid="stPills"] button, [data-testid="stFileUploader"] button {
+  transition: transform 0.25s var(--dc-ease), border-color 0.25s, background 0.25s, box-shadow 0.25s;
+}
+.stButton button:hover, .stDownloadButton button:hover, [data-testid="stPills"] button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--dc-accent) 70%, transparent);
+}
+.stButton button:active, [data-testid="stPills"] button:active { transform: translateY(0) scale(0.98); }
+[data-testid="stPills"] { animation: dc-rise 0.7s var(--dc-ease) 0.2s both; justify-content: center; }
+
+button:focus-visible, textarea:focus-visible, [role="button"]:focus-visible {
+  outline: 2px solid var(--dc-accent); outline-offset: 2px;
+}
+
+/* ---------- Barra lateral ---------- */
+[data-testid="stSidebar"] { animation: dc-fade 0.8s var(--dc-ease) both; }
+[data-testid="stSidebar"] .dc-brand {
+  font-family: var(--dc-serif); font-size: 1.5rem; letter-spacing: -0.01em; margin: 0.2rem 0 0.1rem;
+}
+[data-testid="stSidebar"] .dc-brand::after {
+  content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; margin-left: 0.35rem;
+  border-radius: 50%; background: var(--dc-accent); animation: dc-pulse 2.8s ease-in-out infinite;
+}
+@keyframes dc-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--dc-accent) 55%, transparent); }
+  50%      { box-shadow: 0 0 0 7px transparent; }
+}
+.dc-doc {
+  display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.55rem 0.7rem; margin: 0.3rem 0;
+  border-radius: 0.8rem; font-size: 0.86rem;
+  background: color-mix(in srgb, var(--dc-ink) 4%, transparent);
+  animation: dc-rise 0.5s var(--dc-ease) both;
+}
+.dc-doc span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-doc span:last-child { opacity: 0.55; white-space: nowrap; }
+.dc-note { font-size: 0.78rem; line-height: 1.5; opacity: 0.6; }
+
+/* ---------- Barra de scroll discreta ---------- */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--dc-ink) 22%, transparent) transparent; }
+
+/* ---------- Acessibilidade: sem movimento se o sistema o pedir ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important; scroll-behavior: auto !important;
+  }
+}

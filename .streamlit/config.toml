@@ -1,0 +1,46 @@
+[server]
+# Privado por omissão: não recolhe estatísticas nem aceita uploads grandes demais.
+maxUploadSize = 25
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+# Tema claro + escuro (o utilizador alterna no menu). Paleta: tinta quente + um único acento âmbar.
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap"
+headingFont = "Fraunces:https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;400;500&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseRadius = "large"
+buttonRadius = "full"
+showWidgetBorder = false
+showSidebarBorder = false
+linkUnderline = false
+baseFontSize = 15
+headingFontWeights = [400, 400, 500, 500, 500, 500]
+
+[theme.light]
+primaryColor = "#92600A"
+backgroundColor = "#FAF9F7"
+secondaryBackgroundColor = "#F1EFEA"
+textColor = "#1C1917"
+borderColor = "#E4E0D8"
+codeBackgroundColor = "#F1EFEA"
+
+[theme.light.sidebar]
+backgroundColor = "#F4F2EE"
+secondaryBackgroundColor = "#EAE7E0"
+
+[theme.dark]
+primaryColor = "#D9A441"
+backgroundColor = "#0C0C0D"
+secondaryBackgroundColor = "#161618"
+textColor = "#ECEBE6"
+borderColor = "#2A2A2D"
+codeBackgroundColor = "#161618"
+
+[theme.dark.sidebar]
+backgroundColor = "#111112"
+secondaryBackgroundColor = "#1B1B1E"
