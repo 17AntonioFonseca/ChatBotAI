@@ -4,58 +4,29 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
-from docuchat.config import Settings
-from docuchat.errors import DocumentTooLargeError, DocuChatError, EmptyDocumentError, explain_error
-from docuchat.models import build_index
-from docuchat.pdf import PdfFile, extract_pages, load_documents
+from docuchat.config import Settings, load_settings
+from docuchat.errors import DocuChatError, explain_error
+from docuchat.library import Library
+from docuchat.models import make_embeddings, make_llm
 from docuchat.rag import Assistant, format_context, to_lc_messages, to_sources
-
-
-# ---------- PDF ----------
-def test_extracts_text_per_page(sample_pdf):
-    pages = extract_pages(sample_pdf)
-    assert len(pages) == 4
-    assert pages[0][0] == 1 and "AMAZON" in pages[0][1].upper()
-
-
-def test_chunks_carry_file_and_page_metadata(sample_pdf, settings):
-    docs = load_documents(sample_pdf, settings)
-    assert docs and all(d.metadata["source"] == "amazon.pdf" for d in docs)
-    assert {d.metadata["page"] for d in docs} == {1, 2, 3, 4}
-    assert all(len(d.page_content) <= settings.chunk_size for d in docs)
-
-
-def test_pdf_without_text_raises_friendly_error(blank_pdf, settings):
-    with pytest.raises(EmptyDocumentError, match="scan.pdf"):
-        load_documents(blank_pdf, settings)
-
-
-def test_too_large_pdf_is_rejected(sample_pdf):
-    tiny = Settings(api_key="k", max_pdf_mb=0)
-    with pytest.raises(DocumentTooLargeError):
-        load_documents(sample_pdf, tiny)
-
-
-def test_digest_depends_on_content_not_name():
-    a, b, c = PdfFile("x.pdf", b"one"), PdfFile("x.pdf", b"two"), PdfFile("y.pdf", b"one")
-    assert a.digest != b.digest  # mesmo nome, conteúdo diferente
-    assert a.digest == c.digest  # nome diferente, mesmo conteúdo
+from docuchat.vault import MemoryVault
 
 
 # ---------- RAG ----------
-def test_to_sources_dedupes_by_file_and_page():
+def test_to_sources_dedupes_sorts_and_keeps_labels():
     docs = [
-        Document(page_content="a " * 200, metadata={"source": "f.pdf", "page": 2}),
-        Document(page_content="b", metadata={"source": "f.pdf", "page": 2}),
-        Document(page_content="c", metadata={"source": "f.pdf", "page": 5}),
+        Document(page_content="a " * 200, metadata={"source": "f.pdf", "page": 5, "label": "p. 5"}),
+        Document(page_content="b", metadata={"source": "f.pdf", "page": 2, "label": "p. 2"}),
+        Document(page_content="c", metadata={"source": "f.pdf", "page": 2, "label": "p. 2"}),
+        Document(page_content="d", metadata={"source": "g.xlsx", "page": 1, "label": "folha 'Vendas'"}),
     ]
     sources = to_sources(docs)
-    assert [(s.file, s.page) for s in sources] == [("f.pdf", 2), ("f.pdf", 5)]
-    assert sources[0].snippet.endswith("…")
+    assert [(s.file, s.label) for s in sources] == [("f.pdf", "p. 2"), ("f.pdf", "p. 5"), ("g.xlsx", "folha 'Vendas'")]
+    assert sources[1].snippet.endswith("…")
 
 
 def test_context_is_labelled_for_citation():
-    ctx = format_context([Document(page_content="olá", metadata={"source": "f.pdf", "page": 3})])
+    ctx = format_context([Document(page_content="olá", metadata={"source": "f.pdf", "page": 3, "label": "p. 3"})])
     assert ctx.startswith("[f.pdf, p. 3]")
 
 
@@ -65,9 +36,11 @@ def test_history_conversion_roles():
 
 
 def _assistant(sample_pdf, settings, replies):
-    store = build_index([sample_pdf], settings, DeterministicFakeEmbedding(size=32))
+    lib = Library(MemoryVault(), settings)
+    emb = DeterministicFakeEmbedding(size=32)
+    meta = lib.add(sample_pdf, emb)
     llm = GenericFakeChatModel(messages=iter(AIMessage(content=r) for r in replies))
-    return Assistant(store, llm, top_k=3, history_messages=4)
+    return Assistant(lib.build_store([meta.id], emb), llm, top_k=3, history_messages=4)
 
 
 def test_end_to_end_answer_streams_with_fake_models(sample_pdf, settings):
@@ -79,7 +52,7 @@ def test_end_to_end_answer_streams_with_fake_models(sample_pdf, settings):
 
 def test_follow_up_is_rewritten_only_with_history(sample_pdf, settings):
     bot = _assistant(sample_pdf, settings, ["What were AWS sales?"])
-    assert bot.standalone_question([], "e a AWS?") == "e a AWS?"  # sem histórico: não gasta chamada
+    assert bot.standalone_question([], "e a AWS?") == "e a AWS?"
     history = [{"role": "user", "content": "net sales?"}, {"role": "assistant", "content": "13%"}]
     assert bot.standalone_question(history, "e a AWS?") == "What were AWS sales?"
 
@@ -91,6 +64,7 @@ def test_follow_up_is_rewritten_only_with_history(sample_pdf, settings):
         (Exception("429 RESOURCE_EXHAUSTED quota"), "limite"),
         (Exception("403 PERMISSION_DENIED api key"), "chave"),
         (ConnectionError("connection refused"), "contactar"),
+        (ConnectionError("Failed to connect to Ollama at localhost:11434"), "Ollama"),
         (Exception("boom"), "Algo correu mal"),
     ],
 )
@@ -102,9 +76,36 @@ def test_domain_errors_pass_through():
     assert explain_error(DocuChatError("mensagem própria")) == "mensagem própria"
 
 
+# ---------- Providers / config ----------
+def test_ready_depends_on_provider():
+    assert not Settings().ready
+    assert Settings(api_key="k").ready
+    assert Settings(provider="ollama").ready  # local não precisa de chave
+
+
+def test_embedding_id_differs_per_provider():
+    s = Settings(api_key="k")
+    assert s.embedding_id != s.with_provider("ollama").embedding_id
+    assert s.with_provider("inexistente").provider == "gemini"
+
+
+def test_factories_build_the_right_classes():
+    local = Settings(provider="ollama", ollama_base_url="http://localhost:1")
+    assert type(make_llm(local)).__name__ == "ChatOllama"
+    assert type(make_embeddings(local)).__name__ == "OllamaEmbeddings"
+
+
+def test_load_settings_reads_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("DOCUCHAT_PROVIDER", "OLLAMA")
+    monkeypatch.setenv("DOCUCHAT_HOME", str(tmp_path))
+    monkeypatch.setenv("DOCUCHAT_OCR", "0")
+    s = load_settings()
+    assert s.provider == "ollama" and s.home == tmp_path and s.ocr is False
+
+
 # ---------- UI helpers ----------
 def test_escape_math_protects_dollar_amounts():
     from ui.components import escape_math
 
     assert escape_math("US$ 180 e US$ 158") == r"US\$ 180 e US\$ 158"
-    assert escape_math(r"já escapado \$5") == r"já escapado \$5"  # idempotente
+    assert escape_math(r"já escapado \$5") == r"já escapado \$5"

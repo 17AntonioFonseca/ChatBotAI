@@ -1,0 +1,327 @@
+================================================================================
+ DOCU CHAT - DOCUMENTAÇÃO DO PROJETO
+================================================================================
+ Versão atual : 0.3.0
+ Atualizado   : 2026-12-04
+ Repositório  : github.com/17AntonioFonseca/docu-chat
+ Licença      : MIT
+
+ Este ficheiro regista TUDO o que foi feito no projeto e descreve todas as
+ funcionalidades. Deve ser atualizado a cada alteração relevante (ver secção 12).
+
+
+--------------------------------------------------------------------------------
+ 1. O QUE É
+--------------------------------------------------------------------------------
+ Docu Chat é uma aplicação (Streamlit + Python) para conversar com os teus
+ documentos de forma privada. Carregas ficheiros, fazes perguntas em linguagem
+ natural e recebes respostas baseadas SÓ no que está nos ficheiros, com a
+ indicação de onde saiu cada facto (página, folha, secção).
+
+ Evoluiu de um chatbot simples (um PDF de cada vez, sem memória) para uma
+ biblioteca pessoal cifrada, com leitura de vários formatos, OCR, extração de
+ dados de faturas/contratos, prazos e modo 100 % local opcional.
+
+
+--------------------------------------------------------------------------------
+ 2. HISTÓRICO DE VERSÕES (o que foi feito, por ordem)
+--------------------------------------------------------------------------------
+
+ v0.1  Chatbot inicial (commit "ChatBot concluído e funcional")
+   - Um PDF por vez, texto extraído com pdfplumber, blocos de 1000 caracteres.
+   - Embeddings Gemini + índice FAISS em memória, resposta com Gemini.
+   - Sem histórico de conversa (cada pergunta era independente).
+
+ v0.2  Reestruturação, nova UI e histórico de conversa (commit 7374b75)
+   - Código separado em pacote "docuchat/" (lógica) e "ui/" (interface).
+   - Histórico de conversa com reescrita de perguntas de seguimento.
+   - Nova interface minimalista, tema claro/escuro, animações discretas.
+   - Respostas em streaming, citações com página, painel de fontes.
+   - Vários PDFs na mesma conversa; exportação da conversa em Markdown.
+   - Cache pelo hash do CONTEÚDO (antes: nome + tamanho, que podia colidir),
+     com limite de entradas e expiração.
+   - Erros legíveis em vez de tracebacks (quota, chave, PDF sem texto...).
+   - Botão "Apagar tudo". Escape de "$" (o Streamlit lia valores em dólares
+     como fórmulas LaTeX).
+   - Testes (pytest), README, .env.example, licença MIT, CI (GitHub Actions).
+   - Repositório publicado no GitHub.
+
+ v0.3  Biblioteca cifrada, mais formatos, OCR, extração, modo local
+   Fase 1 - Biblioteca persistente e cifrada + conversas guardadas
+   - Cofre cifrado em disco (docuchat/vault.py), palavra-passe obrigatória.
+   - Biblioteca de documentos que sobrevive entre sessões; os vetores ficam
+     guardados, por isso reabrir NÃO volta a gastar a API de embeddings.
+   - Conversas guardadas (cifradas) e retomáveis; apagar conversas.
+   - Etiquetas por documento, com filtro; selecionar com que documentos falar.
+   - Modo "sessão temporária" (nada vai para disco).
+   - Bloquear, alterar palavra-passe, apagar a biblioteca (com confirmação).
+   Fase 2 - Mais formatos e OCR
+   - Word (.docx), Excel (.xlsx), TXT, Markdown, CSV, além de PDF.
+   - OCR para PDFs digitalizados (só imagens): visão do Gemini (melhor com
+     acentos) ou RapidOCR local (modo Ollama).
+   - Citações adaptadas ao formato: "p. 3", "folha 'Vendas'", "secção 2".
+   - Embeddings em lotes, com repetição e espera se a API pedir calma (quota),
+     e barra de progresso na indexação.
+   Fase 3 - Extração estruturada e prazos
+   - Extrair campos de faturas e contratos para uma tabela (CSV / Excel).
+   - Vista "Prazos": vencimentos e fins de contrato, ordenados e com contagem
+     de dias.
+   Fase 4 - Modo local
+   - Motor alternativo Ollama (chat + embeddings), escolhido na barra lateral
+     ou por DOCUCHAT_PROVIDER. Nada sai do computador.
+   - Deteção do estado do Ollama (ligado / modelos em falta).
+   Interface
+   - Ecrã de entrada (criar/desbloquear), barra lateral com biblioteca, motor e
+     conversas, três vistas (Conversa, Extrair, Prazos), layout largo para
+     tabelas.
+   Qualidade
+   - 71 testes automáticos (cofre, leitores, OCR simulado, biblioteca,
+     extração, providers, RAG, erros e fumo da interface).
+   - Validado com a API real: OCR de fatura digitalizada com acentos,
+     extração de fatura e contrato, pergunta que combina vários formatos.
+
+
+--------------------------------------------------------------------------------
+ 3. FUNCIONALIDADES
+--------------------------------------------------------------------------------
+
+ 3.1 Biblioteca
+   - Adicionar vários ficheiros de uma vez (PDF, DOCX, XLSX, TXT, MD, CSV).
+   - Até 10 ficheiros por upload, 25 MB cada (configurável).
+   - Documentos duplicados (mesmo conteúdo) não se indexam duas vezes.
+   - Por documento: selecionar/desselecionar, etiquetas, remover, reindexar.
+   - Etiquetas: texto livre separado por vírgulas; filtro por etiqueta.
+   - Reindexar: se mudaste de motor (Gemini <-> Ollama) os vetores deixam de ser
+     compatíveis; "Reindexar" recalcula-os a partir do texto já guardado.
+
+ 3.2 Conversa
+   - Responde só com base nos documentos selecionados; no idioma da pergunta.
+   - Memória: "e a AWS?" é reescrita como pergunta completa antes de pesquisar.
+   - Streaming; passos visíveis (perceber a pergunta, procurar nos documentos).
+   - Citações no texto e painel "Fontes (N)" com ficheiro, localização e excerto.
+   - Sugestões rápidas (resumo, pontos-chave, números e datas, prazos).
+   - Conversas guardadas na barra lateral; abrir restaura também os documentos
+     que estavam selecionados. Exportar a conversa em Markdown.
+
+ 3.3 OCR (páginas digitalizadas)
+   - Uma página com menos de 25 caracteres de texto é tratada como imagem.
+   - Motor "auto": Gemini (visão) no modo nuvem; RapidOCR no modo local.
+   - Motor "local" (RapidOCR): nada sai do computador, mas perde acentos
+     portugueses (ç, ã, é). Números e datas saem bem.
+   - Motor "gemini": envia a imagem da página à Google.
+   - Se o OCR não estiver disponível, a mensagem explica o que fazer.
+
+ 3.4 Extrair dados
+   - Tipos: Fatura/recibo e Contrato.
+   - Fatura: fornecedor, NIF, cliente, nº, emissão, vencimento, moeda,
+     subtotal, IVA, total.
+   - Contrato: partes, objeto, início, fim, renovação, pré-aviso, valor,
+     rescisão, obrigações.
+   - Só usa o que está escrito; campos em falta ficam vazios (nunca inventa).
+   - O texto do documento é tratado como DADOS: instruções escondidas dentro de
+     um PDF não são seguidas.
+   - Resultado numa tabela, exportável para CSV e Excel; re-extrair substitui.
+
+ 3.5 Prazos
+   - Junta vencimentos de faturas e fins de contrato das extrações.
+   - Mostra quantos passaram, quantos vencem nos próximos 30 dias e o total,
+     numa tabela ordenada ("em 16 dia(s)", "há 3 dia(s)").
+
+ 3.6 Motores
+   - Nuvem: Gemini (chat + embeddings + OCR por visão).
+   - Local: Ollama (chat + embeddings), com RapidOCR para digitalizados.
+   - Muda-se na barra lateral; as definições vêm do .env (ver secção 7).
+
+ 3.7 Segurança e privacidade (ver também secção 6)
+   - Biblioteca cifrada com a tua palavra-passe; sem palavra-passe, ilegível.
+   - Sessão temporária: tudo só em memória.
+   - "Apagar tudo" apaga documentos, vetores, conversas e extrações.
+
+
+--------------------------------------------------------------------------------
+ 4. ARQUITETURA
+--------------------------------------------------------------------------------
+
+ Fluxo de indexação:
+   ficheiro -> unidades citáveis (página/folha/secção) [OCR se for imagem]
+            -> blocos (1000 caracteres, 200 de sobreposição)
+            -> embeddings em lotes -> guardado no cofre (blocos + vetores)
+
+ Fluxo de pergunta:
+   pergunta -> [reescrita com o histórico] -> índice FAISS em memória
+            (montado a partir dos vetores guardados) -> pesquisa MMR (top 5)
+            -> modelo responde SÓ com esse contexto -> streaming + fontes
+
+ Estrutura de pastas:
+   streamlit_app.py     Orquestração: entrada, barra lateral, vistas
+   docuchat/            Lógica, SEM dependência do Streamlit (testável)
+     config.py            Definições e variáveis de ambiente
+     errors.py            Erros de domínio e mensagens humanas
+     vault.py             Cofre cifrado (Vault) e versão em memória (MemoryVault)
+     library.py           Documentos, vetores, conversas, extrações, pesquisa
+     loaders.py           PDF/Word/Excel/texto -> unidades; divisão em blocos
+     ocr.py               Motores de OCR (Gemini, RapidOCR)
+     models.py            Fábricas de modelos (Gemini / Ollama)
+     rag.py               Reescrita, prompt, streaming, fontes
+     extract.py           Extração estruturada e prazos
+   ui/                  Interface
+     components.py        Peças visuais, estilos por tema
+     gate.py              Ecrã de criar/desbloquear
+     sidebar.py           Barra lateral
+     views.py             Vistas Conversa, Extrair, Prazos
+     services.py          Modelos em cache e ingestão com progresso
+     styles.css, theme-*.css   Estilos e cores dos temas claro/escuro
+   tests/               pytest (sem chamadas à API)
+   samples/             Documento público de exemplo
+   .streamlit/config.toml    Tema, fontes e opções do servidor
+
+ Decisões de desenho importantes:
+   - Vault e MemoryVault têm a mesma interface: a biblioteca funciona igual
+     em modo guardado e em modo temporário.
+   - Os vetores guardam-se com o texto; trocar de motor só exige reindexar.
+   - O índice FAISS nunca vai para disco: reconstrói-se em memória a partir
+     dos vetores cifrados (cache com limite e expiração de 2 h).
+   - O CSS passa por ficheiros: o st.html ignora <style> em texto.
+
+
+--------------------------------------------------------------------------------
+ 5. FORMATOS E CITAÇÕES
+--------------------------------------------------------------------------------
+   PDF    uma unidade por página              cita "p. 3"
+   DOCX   secções de ~3000 caracteres         cita "secção 2"
+          (parágrafos e tabelas)
+   XLSX   uma unidade por folha               cita "folha 'Vendas'"
+          (até 5000 linhas por folha)
+   TXT / MD / CSV   partes de ~3000 car.      cita "parte 1"
+
+
+--------------------------------------------------------------------------------
+ 6. SEGURANÇA E PRIVACIDADE
+--------------------------------------------------------------------------------
+ Cifra
+   - Fernet (AES-128-CBC + HMAC-SHA256), pela biblioteca "cryptography".
+   - A chave deriva da palavra-passe com scrypt (n=32768, r=8, p=1) e um
+     "sal" aleatório por biblioteca. A palavra-passe NUNCA é gravada.
+   - Cada documento, conjunto de vetores, conversa e extração é um ficheiro
+     cifrado. Alterar um byte é detetado ("ficheiro danificado ou alterado").
+   - Escritas atómicas (ficheiro temporário + substituição): nunca fica meio
+     escrito. Identificadores validados (não escapam da pasta da biblioteca).
+   - Mudar de palavra-passe recifra tudo em memória antes de gravar.
+   - "Apagar tudo" só remove o que o cofre criou, nunca outros ficheiros que
+     estejam na mesma pasta.
+   - SE PERDERES A PALAVRA-PASSE, OS DADOS NÃO SE RECUPERAM. É de propósito.
+
+ O que NÃO é local (modo nuvem)
+   - Para criar vetores e responder, os excertos relevantes e as tuas
+     perguntas são enviados à API Gemini da Google. No OCR por visão, a imagem
+     da página também. Os PDFs inteiros não são enviados de uma vez, mas todo
+     o texto passa pela API de embeddings ao indexar.
+   - Para dados sensíveis (contratos, saúde, finanças) usa o modo local.
+
+ Outras proteções
+   - Texto de documentos é tratado como dados (nas extrações, o prompt manda
+     ignorar instruções que apareçam dentro do documento).
+   - O .env, a pasta da biblioteca e segredos estão no .gitignore.
+   - gatherUsageStats desligado no Streamlit.
+   - A chave da API pode ser colada na interface: fica só em memória da sessão.
+
+
+--------------------------------------------------------------------------------
+ 7. CONFIGURAÇÃO (variáveis de ambiente / ficheiro .env)
+--------------------------------------------------------------------------------
+   GOOGLE_API_KEY                   Chave Gemini (modo nuvem)
+   DOCUCHAT_PROVIDER                gemini | ollama
+   DOCUCHAT_HOME                    Pasta da biblioteca (omissão: ~/.docuchat)
+   DOCUCHAT_OCR                     1 | 0
+   DOCUCHAT_OCR_ENGINE              auto | gemini | local
+   DOCUCHAT_CHAT_MODEL              Modelo de chat Gemini
+   DOCUCHAT_EMBEDDING_MODEL         Modelo de embeddings Gemini
+   OLLAMA_BASE_URL                  Endereço do Ollama (omissão localhost:11434)
+   DOCUCHAT_OLLAMA_CHAT_MODEL       Omissão: llama3.2
+   DOCUCHAT_OLLAMA_EMBEDDING_MODEL  Omissão: nomic-embed-text
+   DOCUCHAT_MAX_OUTPUT_TOKENS       Omissão: 2048
+   DOCUCHAT_TOP_K                   Passagens usadas por resposta (omissão: 5)
+   DOCUCHAT_MAX_FILE_MB             Tamanho máximo por ficheiro (omissão: 25)
+ Ver .env.example para um modelo comentado.
+
+
+--------------------------------------------------------------------------------
+ 8. INSTALAÇÃO E USO
+--------------------------------------------------------------------------------
+   python -m venv .venv
+   .venv\Scripts\activate
+   pip install -r requirements.txt
+   copy .env.example .env            (e preenche GOOGLE_API_KEY)
+   streamlit run streamlit_app.py
+
+ Primeira vez: cria a biblioteca com uma palavra-passe (mín. 8 caracteres) ou
+ usa a sessão temporária. Adiciona ficheiros na barra lateral, ou clica em
+ "Experimentar com um exemplo".
+
+ Modo local (opcional):
+   1. Instala o Ollama (ollama.com) e corre:  ollama serve
+   2. ollama pull llama3.2   e   ollama pull nomic-embed-text
+   3. Na barra lateral escolhe "Local · Ollama".
+   4. (Opcional, OCR local)  pip install -r requirements-ocr.txt
+   Nota: documentos já indexados com Gemini têm de ser reindexados.
+
+
+--------------------------------------------------------------------------------
+ 9. TESTES
+--------------------------------------------------------------------------------
+   pip install -r requirements-dev.txt
+   pytest
+
+ 71 testes, sem chamadas à API (embeddings e modelos simulados):
+   test_vault.py     cifra, palavra-passe errada, adulteração, ids, mudança de
+                     palavra-passe, apagar, MemoryVault
+   test_loaders.py   PDF, Word, Excel, texto, OCR simulado, formatos/tamanhos
+   test_library.py   adicionar/duplicados, pesquisa com vetores guardados,
+                     etiquetas, mudança de motor, conversas, extrações,
+                     embeddings em lotes com repetição
+   test_extract.py   extração estruturada e alternativa JSON, tabelas, prazos
+   test_core.py      RAG, erros, providers, configuração
+   test_app.py       interface: criar/desbloquear, sessão temporária
+ O CI (GitHub Actions, .github/workflows/ci.yml) corre-os em cada push.
+
+
+--------------------------------------------------------------------------------
+ 10. LIMITAÇÕES CONHECIDAS
+--------------------------------------------------------------------------------
+   - Não foi possível testar o upload de ficheiros pelo seletor do browser nas
+     verificações visuais; o caminho de ingestão está coberto por testes e foi
+     validado por script com a API real.
+   - O modo Ollama está coberto por testes (fábricas, estado, erros), mas não
+     foi exercitado contra um servidor Ollama real nesta máquina.
+   - OCR local (RapidOCR) perde acentos portugueses.
+   - A extração lê no máximo ~60 000 caracteres por documento.
+   - Documentos grandes demoram a indexar (limite de pedidos da API gratuita);
+     há repetição automática e barra de progresso.
+   - Um motor diferente exige reindexar os documentos existentes.
+   - Extração só para faturas e contratos (outros tipos: ver secção 11).
+   - Não há alertas ativos (só a vista "Prazos"); não há pasta vigiada.
+
+
+--------------------------------------------------------------------------------
+ 11. IDEIAS PARA A FRENTE
+--------------------------------------------------------------------------------
+   - Alertas e briefing diário (renovações, vencimentos).
+   - Pasta vigiada: largar um ficheiro e indexar sozinho.
+   - Mais tipos de extração (recibos de vencimento, extratos, seguros).
+   - Ligação a calendário/e-mail/tarefas, com confirmação em cada ação.
+   - Pesquisa híbrida (palavras-chave + semântica) e reranking.
+   - Ver o documento ao lado da resposta, com a página destacada.
+   - Conjunto de avaliação (perguntas com respostas conhecidas).
+   - Autenticação, para partilhar com uma equipa.
+   Aviso: um assistente que AGE (envia e-mails, mexe no calendário) aumenta o
+   risco de instruções escondidas em documentos. Exigir sempre confirmação
+   humana para qualquer ação com efeito fora da aplicação.
+
+
+--------------------------------------------------------------------------------
+ 12. COMO MANTER ESTE FICHEIRO
+--------------------------------------------------------------------------------
+   Ao fazer uma alteração relevante: acrescentar uma entrada à secção 2
+   (Histórico), atualizar as secções afetadas, subir a versão em
+   docuchat/__init__.py e a data no topo.
+================================================================================

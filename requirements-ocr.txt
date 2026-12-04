@@ -1,0 +1,2 @@
+# OCR 100% local (opcional, para o modo Ollama). Perde acentos; no modo nuvem usa-se a visão do Gemini.
+rapidocr-onnxruntime==1.2.3

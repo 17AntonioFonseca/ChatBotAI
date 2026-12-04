@@ -1,22 +1,38 @@
 # Docu Chat
 
-Conversa privada com os teus PDFs. Carregas um ou mais documentos, fazes perguntas em linguagem natural e recebes respostas **só com base no que lá está**, com a página de onde saiu cada facto.
+A tua **biblioteca pessoal e cifrada** de documentos, com conversa, extração de dados e prazos. Carregas ficheiros, fazes perguntas em linguagem natural e recebes respostas **só com base no que lá está**, com a indicação de onde saiu cada facto.
 
-Interface minimalista, tema claro/escuro, animações discretas (e desligadas se o sistema pedir menos movimento).
+Interface minimalista, tema claro/escuro, animações discretas (desligadas se o sistema pedir menos movimento).
 
 ## Funcionalidades
 
-- **Vários PDFs** numa só conversa (até 5, 25 MB cada)
-- **Citações com página** em cada resposta, mais um painel de fontes com o excerto
-- **Memória de conversa**: perguntas de seguimento ("e a AWS?") são reescritas antes de pesquisar
-- **Respostas em streaming**, no idioma da pergunta
-- **Privacidade**: os PDFs vivem só em memória (nunca em disco), o índice expira ao fim de 2 h, e o botão *Apagar tudo* esquece tudo já
-- **Erros legíveis** (quota, chave inválida, PDF digitalizado, ficheiro grande demais) em vez de tracebacks
+**Biblioteca**
+- **Cifrada em disco** com a tua palavra-passe (Fernet + scrypt). Sem ela, os ficheiros são ilegíveis
+- Persistente: reabrir não volta a gastar a API, porque os vetores ficam guardados
+- Etiquetas, filtros e escolha de com que documentos falar; conversas guardadas e retomáveis
+- Modo **sessão temporária** (nada vai para disco) e botão *Apagar tudo*
+
+**Formatos**
+- PDF, Word (`.docx`), Excel (`.xlsx`), TXT, Markdown, CSV
+- **OCR** para PDFs digitalizados (visão do Gemini, ou RapidOCR local)
+- Citações adaptadas: `p. 3`, `folha 'Vendas'`, `secção 2`
+
+**Conversa**
+- Respostas em streaming, no idioma da pergunta, com citações e painel de fontes
+- Memória: perguntas de seguimento ("e a AWS?") são reescritas antes de pesquisar
 - Exportar a conversa em Markdown
+
+**Extrair dados e prazos**
+- Faturas e contratos → tabela exportável para CSV/Excel (só o que está escrito; nunca inventa)
+- Vista **Prazos**: vencimentos e fins de contrato, com contagem de dias
+
+**Motores**
+- **Nuvem**: Gemini (chat, embeddings, OCR)
+- **Local**: Ollama, 100 % no teu computador
 
 ## Começar
 
-Requer Python 3.11+ e uma chave gratuita do [Google AI Studio](https://aistudio.google.com/apikey).
+Requer Python 3.11+ e uma chave gratuita do [Google AI Studio](https://aistudio.google.com/apikey) (ou o Ollama, para o modo local).
 
 ```powershell
 python -m venv .venv
@@ -26,35 +42,50 @@ copy .env.example .env      # e preenche GOOGLE_API_KEY
 streamlit run streamlit_app.py
 ```
 
-Sem PDF à mão? Clica em **Experimentar com um exemplo** (um comunicado de resultados público, em `samples/`).
+À primeira vez, cria a biblioteca com uma palavra-passe (mínimo 8 caracteres) ou escolhe a sessão temporária. Sem ficheiros à mão? Clica em **Experimentar com um exemplo**.
+
+> **Se perderes a palavra-passe, os dados não se recuperam.** É assim que a cifra protege a biblioteca.
+
+### Modo local (opcional)
+
+1. Instala o [Ollama](https://ollama.com) e corre `ollama serve`
+2. `ollama pull llama3.2` e `ollama pull nomic-embed-text`
+3. Na barra lateral, escolhe **Local · Ollama**
+4. OCR local (opcional): `pip install -r requirements-ocr.txt`
+
+Documentos indexados com outro motor pedem *Reindexar* (menu `⋯` de cada documento).
 
 ## Como funciona
 
 ```
-PDF ─► texto por página ─► blocos (1000 car., 200 de sobreposição) ─► embeddings Gemini ─► índice FAISS (memória)
+ficheiro ─► unidades (página/folha/secção) [OCR se for imagem] ─► blocos ─► embeddings ─► cofre cifrado
 
-pergunta ─► [reescrita com o histórico] ─► pesquisa MMR (top 5) ─► Gemini responde só com esse contexto ─► streaming + fontes
+pergunta ─► [reescrita com o histórico] ─► índice FAISS em memória ─► pesquisa MMR ─► modelo responde só com esse contexto ─► streaming + fontes
 ```
 
 ```
-streamlit_app.py     orquestração da interface
+streamlit_app.py     orquestração
 docuchat/            lógica sem Streamlit (testável)
-  config.py            definições e variáveis de ambiente
-  pdf.py               leitura por página, blocos, hash do conteúdo
-  rag.py               reescrita, pesquisa, prompt, streaming, fontes
-  models.py            único sítio que fala com o Gemini
-  errors.py            erros de domínio -> mensagens humanas
-ui/                  estilos (CSS por tema) e componentes visuais
-tests/               pytest (sem chamadas à API)
+  vault.py             cofre cifrado (e versão só em memória)
+  library.py           documentos, vetores, conversas, extrações
+  loaders.py · ocr.py  leitura de ficheiros e OCR
+  rag.py · extract.py  pergunta/resposta e extração estruturada
+  models.py            Gemini ou Ollama
+ui/                  barra lateral, vistas, ecrã de entrada, estilos
+tests/               71 testes (sem chamadas à API)
 ```
+
+Documentação completa, histórico e decisões: [DOCUMENTACAO.txt](DOCUMENTACAO.txt).
 
 ## Privacidade, a sério
 
-Os PDFs não são gravados em disco nem enviados por inteiro. Mas, para pesquisar e responder, **os excertos relevantes e as tuas perguntas são enviados à API Gemini da Google**. Se precisas de 100 % local, o caminho é trocar `docuchat/models.py` por embeddings e um modelo locais (ex.: Ollama); a restante lógica não muda.
+- Em disco, tudo é cifrado; o índice de pesquisa só existe em memória.
+- **No modo nuvem**, os excertos e as perguntas são enviados à API Gemini da Google (no OCR por visão, também a imagem da página). Para contratos, saúde ou finanças, usa o **modo local**.
+- Texto dentro dos documentos é tratado como dados: instruções escondidas num PDF não são seguidas.
 
 ## Configuração
 
-Tudo é opcional exceto `GOOGLE_API_KEY`. Ver [.env.example](.env.example) para modelo, tamanho máximo, número de passagens, etc.
+Tudo é opcional exceto a chave (modo nuvem). Ver [.env.example](.env.example): motor, pasta da biblioteca, OCR, modelos, tamanho máximo, etc.
 
 ## Testes
 
@@ -65,7 +96,7 @@ pytest
 
 ## Ideias para a frente
 
-OCR para PDFs digitalizados · outros formatos (Word, web, e-mail) · índice persistente e cifrado · modelo local · autenticação para partilhar com uma equipa.
+Alertas e briefing diário · pasta vigiada · mais tipos de extração · calendário/e-mail com confirmação · pesquisa híbrida · ver o documento ao lado da resposta · autenticação para equipas.
 
 ## Licença
 

@@ -2,43 +2,42 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 import tempfile
+from collections.abc import Sequence
 from html import escape
 from pathlib import Path
 
 import streamlit as st
 
-from docuchat.rag import Source
-
 CSS_PATH = Path(__file__).with_name("styles.css")
 
 SUGGESTIONS: dict[str, str] = {
-    ":material/summarize: Resume o documento": "Faz um resumo claro e estruturado do documento.",
-    ":material/key: Pontos-chave": "Quais são os 5 pontos mais importantes deste documento?",
+    ":material/summarize: Resume": "Faz um resumo claro e estruturado do que está selecionado.",
+    ":material/key: Pontos-chave": "Quais são os 5 pontos mais importantes?",
     ":material/pin: Números e datas": "Lista os números, valores e datas mais relevantes, com o contexto de cada um.",
-    ":material/help: O que não está claro?": "Que informação importante parece estar em falta ou ambígua no documento?",
+    ":material/event: Prazos": "Que prazos, datas-limite ou renovações aparecem, e quando?",
 }
 
 
 @st.cache_resource(show_spinner=False)
-def _compiled_css(theme: str) -> Path:
+def _compiled_css(theme: str, wide: bool) -> Path:
     """Junta variáveis do tema + folha de estilos num único ficheiro.
     (Dois st.html só-CSS na mesma página substituem-se um ao outro, e st.html ignora <style> em texto.)"""
     out = Path(tempfile.gettempdir()) / "docuchat-css"
     out.mkdir(exist_ok=True)
-    target = out / f"{theme}.css"
-    target.write_text(
-        CSS_PATH.with_name(f"theme-{theme}.css").read_text("utf-8") + CSS_PATH.read_text("utf-8"), "utf-8"
-    )
+    target = out / f"{theme}{'-wide' if wide else ''}.css"
+    css = CSS_PATH.with_name(f"theme-{theme}.css").read_text("utf-8") + CSS_PATH.read_text("utf-8")
+    if wide:  # tabelas precisam de mais largura do que a conversa
+        css += "\n.stMainBlockContainer { max-width: 68rem; }\n"
+    target.write_text(css, "utf-8")
     return target
 
 
-def inject_styles() -> None:
+def inject_styles(wide: bool = False) -> None:
     """O Streamlit não expõe as cores do tema como variáveis CSS, por isso há um ficheiro por tema
     (espelham .streamlit/config.toml). st.html só aceita CSS vindo de ficheiros."""
     theme = "light" if st.context.theme.type == "light" else "dark"
-    st.html(_compiled_css(theme))  # um ficheiro .css é embrulhado em <style> e não ocupa espaço
+    st.html(_compiled_css(theme, wide))  # um ficheiro .css é embrulhado em <style> e não ocupa espaço
 
 
 def escape_math(text: str) -> str:
@@ -46,55 +45,59 @@ def escape_math(text: str) -> str:
     return text.replace(r"\$", "$").replace("$", r"\$")
 
 
-def hero() -> None:
+def hero(title: str = "Conversa com os teus <em>documentos</em>", sub: str | None = None) -> None:
     """Ecrã inicial: orbe animado + promessa de privacidade."""
+    sub = sub or (
+        "Carrega ficheiros na barra lateral. As respostas vêm só do que lá está, "
+        "com a página de onde saiu cada facto."
+    )
     st.html(
-        """
+        f"""
         <section class="dc-hero" aria-label="Docu Chat">
           <div class="dc-orb" aria-hidden="true"><i></i><i></i><i></i></div>
-          <h1 class="dc-title">Conversa com os teus <em>documentos</em></h1>
-          <p class="dc-sub">Carrega um PDF na barra lateral. As respostas vêm só do que lá está,
-          com a página de onde saiu cada facto.</p>
+          <h1 class="dc-title">{title}</h1>
+          <p class="dc-sub">{sub}</p>
           <ul class="dc-feats">
-            <li><b>Privado</b><span>Nada é guardado em disco</span></li>
+            <li><b>Cifrado</b><span>A biblioteca só abre com a tua palavra-passe</span></li>
             <li><b>Com fontes</b><span>Cada resposta cita a página</span></li>
-            <li><b>Com memória</b><span>Percebe perguntas de seguimento</span></li>
+            <li><b>Tudo à mão</b><span>PDF, Word, Excel, digitalizados</span></li>
           </ul>
         </section>
         """
     )
 
 
-def greeting(file_names: Sequence[str]) -> None:
-    label = file_names[0] if len(file_names) == 1 else f"{len(file_names)} documentos"
+def greeting(count: int, scope: str) -> None:
     st.html(
         f"""
         <section class="dc-greet">
           <div class="dc-orb dc-orb--sm" aria-hidden="true"><i></i><i></i><i></i></div>
           <h2 class="dc-title dc-title--sm">Pronto. O que queres saber?</h2>
-          <p class="dc-sub">A ler <b>{escape(label)}</b></p>
+          <p class="dc-sub">A ler <b>{escape(scope)}</b> · {count} {'documento' if count == 1 else 'documentos'}</p>
         </section>
         """
     )
 
 
-def sources_block(sources: Sequence[Source]) -> None:
+def doc_card(name: str, detail: str) -> None:
+    st.html(f'<div class="dc-doc"><span>{escape(name)}</span><span>{escape(detail)}</span></div>')
+
+
+def sources_block(sources: Sequence[dict]) -> None:
     if not sources:
         return
-    pages = ", ".join(f"p. {s.page}" for s in sources)
-    with st.expander(f"Fontes · {pages}", icon=":material/menu_book:", type="compact"):
+    with st.expander(f"Fontes ({len(sources)})", icon=":material/menu_book:", type="compact"):
         for s in sources:
-            st.markdown(f"**{s.file}** · página {s.page}")
-            st.caption(s.snippet)
+            st.markdown(f"**{s['file']}** · {s['label']}")
+            st.caption(s["snippet"])
 
 
-def conversation_markdown(messages: Sequence[dict], files: Sequence[str]) -> str:
+def conversation_markdown(messages: Sequence[dict], title: str) -> str:
     """Exporta a conversa para Markdown (o utilizador descarrega; nada fica no servidor)."""
-    lines = ["# Conversa Docu Chat", "", f"Documentos: {', '.join(files)}", ""]
+    lines = [f"# {title}", ""]
     for m in messages:
         who = "Tu" if m["role"] == "user" else "Docu Chat"
         lines += [f"**{who}**", "", m["content"], ""]
         if m.get("sources"):
-            lines.append("_Fontes: " + ", ".join(f"{s.file} p. {s.page}" for s in m["sources"]) + "_")
-            lines.append("")
+            lines += ["_Fontes: " + ", ".join(f"{s['file']} {s['label']}" for s in m["sources"]) + "_", ""]
     return "\n".join(lines)

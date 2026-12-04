@@ -35,7 +35,8 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages(
             "2. Reply in the same language as the user's question.\n"
             "3. Be complete but concise: include the relevant numbers, names and dates. "
             "Use short bullet points for lists.\n"
-            "4. When useful, cite where a fact comes from as (file, p. N) using the labels in the context.\n"
+            "4. When useful, cite where a fact comes from as (file, label) using exactly the labels in the "
+            "context, e.g. (report.pdf, p. 3).\n"
             "5. If the context does not contain the answer, say so plainly and suggest what to look for.\n\n"
             "Context:\n{context}",
         ),
@@ -48,14 +49,17 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages(
 @dataclass(frozen=True)
 class Source:
     file: str
-    page: int
+    page: int  # posição (para ordenar)
+    label: str  # como se cita: "p. 3", "folha 'Vendas'"…
     snippet: str
 
 
 def format_context(docs: Sequence[Document]) -> str:
     """Cada bloco vem etiquetado com ficheiro e página, para o modelo poder citar."""
     return "\n\n".join(
-        f"[{d.metadata.get('source', '?')}, p. {d.metadata.get('page', '?')}]\n{d.page_content}" for d in docs
+        f"[{d.metadata.get('source', '?')}, {d.metadata.get('label') or 'p. ' + str(d.metadata.get('page', '?'))}]"
+        f"\n{d.page_content}"
+        for d in docs
     )
 
 
@@ -69,7 +73,8 @@ def to_sources(docs: Sequence[Document], snippet_chars: int = 220) -> list[Sourc
             continue
         seen.add(key)
         text = " ".join(d.page_content.split())
-        out.append(Source(key[0], key[1], text[:snippet_chars] + ("…" if len(text) > snippet_chars else "")))
+        label = d.metadata.get("label", f"p. {key[1]}")
+        out.append(Source(key[0], key[1], label, text[:snippet_chars] + ("…" if len(text) > snippet_chars else "")))
     return sorted(out, key=lambda s: (s.file, s.page))
 
 

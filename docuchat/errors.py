@@ -15,12 +15,19 @@ class DocumentTooLargeError(DocuChatError):
     pass
 
 
+class UnsupportedFormatError(DocuChatError):
+    pass
+
+
 def explain_error(exc: BaseException) -> str:
     """Converte erros da API/rede numa frase útil, sem despejar tracebacks no ecrã."""
     if isinstance(exc, DocuChatError):
         return str(exc)
 
     text = f"{type(exc).__name__}: {exc}".lower()
+
+    if "11434" in text or "ollama" in text:
+        return "Não consegui falar com o Ollama. Confirma que está a correr (`ollama serve`) e que os modelos estão descarregados (`ollama pull`)."
 
     if any(k in text for k in ("429", "resource_exhausted", "quota", "rate limit", "rate_limit")):
         return "Atingiste o limite de pedidos da API (quota). Espera um minuto e tenta outra vez."
