@@ -13,6 +13,7 @@ from docuchat.errors import explain_error
 from docuchat.extract import KINDS, deadlines, extract, to_dataframe, to_xlsx
 from docuchat.library import Library
 from docuchat.rag import Assistant, to_sources
+from docuchat.retrieval import make_retriever
 from ui import components as ui
 from ui import services
 
@@ -49,10 +50,13 @@ def chat_view(library: Library, settings: Settings, selected: list[str]) -> None
         with st.spinner("A preparar a pesquisa…"):
             store = services.get_store(library, selected, settings)
             llm = services.get_llm(settings)
+            retriever = make_retriever(settings, library, selected, store)
     except Exception as exc:  # noqa: BLE001
         _show_error(exc)
         return
-    assistant = Assistant(store, llm, top_k=settings.top_k, history_messages=settings.history_messages)
+    assistant = Assistant(
+        store, llm, top_k=settings.top_k, history_messages=settings.history_messages, retriever=retriever
+    )
 
     if not messages and not question:
         names = {m.id: m.name for m in library.docs()}
@@ -84,6 +88,8 @@ def chat_view(library: Library, settings: Settings, selected: list[str]) -> None
                     standalone = question
                 with st.status("A procurar nos documentos", type="step"):
                     docs = assistant.retrieve(standalone)
+                    if getattr(retriever, "used_fallback", False):
+                        st.caption("Documento demasiado grande para ler inteiro: usei a pesquisa.")
                     sources = [asdict(s) for s in to_sources(docs)]
                     st.caption(" · ".join(f"{s['file']} {s['label']}" for s in sources))
                 status.update(label=f"Encontrei {len(sources)} passagens em {time.perf_counter() - started:.1f}s", state="complete")

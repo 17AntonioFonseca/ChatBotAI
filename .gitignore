@@ -14,3 +14,13 @@ __pycache__/
 .claude/
 .remember/
 design-system/
+
+# Avaliação: perguntas/respostas de documentos pessoais ficam fora do git
+eval/data/
+
+# Registo de execução de planos (local)
+.superpowers/
+
+# Interface web
+web/node_modules/
+web/dist/

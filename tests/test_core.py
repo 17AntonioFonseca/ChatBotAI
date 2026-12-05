@@ -92,7 +92,19 @@ def test_embedding_id_differs_per_provider():
 def test_factories_build_the_right_classes():
     local = Settings(provider="ollama", ollama_base_url="http://localhost:1")
     assert type(make_llm(local)).__name__ == "ChatOllama"
+    assert make_llm(local).num_ctx == local.ollama_num_ctx == 8192
+    assert make_llm(local).reasoning is False  # sem "pensar" por omissão
+    assert make_llm(Settings(provider="ollama", ollama_reasoning=True)).reasoning is True
     assert type(make_embeddings(local)).__name__ == "OllamaEmbeddings"
+
+
+def test_full_docs_returns_one_entry_per_page(sample_pdf, settings):
+    lib = Library(MemoryVault(), settings)
+    meta = lib.add(sample_pdf, DeterministicFakeEmbedding(size=8))
+    docs = lib.full_docs([meta.id])
+    labels = [d.metadata["label"] for d in docs]
+    assert labels and len(labels) == len(set(labels))
+    assert all(d.metadata["source"] == "amazon.pdf" and d.page_content for d in docs)
 
 
 def test_load_settings_reads_env(monkeypatch, tmp_path):
@@ -109,3 +121,30 @@ def test_escape_math_protects_dollar_amounts():
 
     assert escape_math("US$ 180 e US$ 158") == r"US\$ 180 e US\$ 158"
     assert escape_math(r"já escapado \$5") == r"já escapado \$5"
+
+
+def test_assistant_uses_injected_retriever(sample_pdf, settings):
+    class Fixed:
+        def invoke(self, query):
+            return [Document(page_content="fixo", metadata={"source": "x", "label": "p. 1", "page": 1})]
+
+    lib = Library(MemoryVault(), settings)
+    emb = DeterministicFakeEmbedding(size=32)
+    meta = lib.add(sample_pdf, emb)
+    bot = Assistant(lib.build_store([meta.id], emb), GenericFakeChatModel(messages=iter([])), retriever=Fixed())
+    assert bot.retrieve("qualquer")[0].page_content == "fixo"
+
+
+def test_load_settings_reads_retrieval(monkeypatch, tmp_path):
+    monkeypatch.setenv("DOCUCHAT_HOME", str(tmp_path))
+    monkeypatch.setenv("DOCUCHAT_RETRIEVAL", "full")
+    assert load_settings().retrieval == "full"
+    monkeypatch.setenv("DOCUCHAT_RETRIEVAL", "xx")
+    assert load_settings().retrieval == "hybrid"
+
+
+def test_local_defaults_follow_phase0_evaluation():
+    s = Settings()
+    assert s.ollama_chat_model == "qwen3:4b-instruct-2507-q4_K_M"
+    assert s.ollama_embedding_model == "bge-m3"
+    assert s.retrieval == "hybrid" and s.ollama_reasoning is False

@@ -27,6 +27,8 @@ def make_llm(settings: Settings) -> BaseChatModel:
             model=settings.ollama_chat_model,
             base_url=settings.ollama_base_url,
             num_predict=settings.max_output_tokens,
+            num_ctx=settings.ollama_num_ctx,
+            reasoning=settings.ollama_reasoning,
             temperature=0.3,
         )
 

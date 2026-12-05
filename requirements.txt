@@ -1,4 +1,11 @@
-# Interface
+# Servidor da app (PWA)
+fastapi==0.165.1
+uvicorn==0.54.0
+python-multipart==0.0.32
+icalendar==7.3.2
+python-dateutil==2.9.0.post0
+
+# Interface antiga (Streamlit)
 streamlit==1.64.0
 pandas==2.3.3
 

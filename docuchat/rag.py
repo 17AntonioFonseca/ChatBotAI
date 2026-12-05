@@ -96,8 +96,11 @@ def chunk_text(chunk) -> str:
 class Assistant:
     """Liga o índice vetorial ao modelo de chat. Sem dependência do Streamlit (testável)."""
 
-    def __init__(self, store: FAISS, llm: BaseChatModel, top_k: int = 5, history_messages: int = 6):
-        self._retriever = store.as_retriever(search_type="mmr", search_kwargs={"k": top_k, "fetch_k": top_k * 4})
+    def __init__(
+        self, store: FAISS, llm: BaseChatModel, top_k: int = 5, history_messages: int = 6, retriever=None
+    ):
+        # `retriever`: qualquer objeto com invoke(pergunta) -> list[Document]; omissão = MMR vetorial
+        self._retriever = retriever or store.as_retriever(search_type="mmr", search_kwargs={"k": top_k, "fetch_k": top_k * 4})
         self._condense = CONDENSE_PROMPT | llm | StrOutputParser()
         self._answer = ANSWER_PROMPT | llm
         self._history_messages = history_messages

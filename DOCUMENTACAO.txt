@@ -239,6 +239,8 @@
    OLLAMA_BASE_URL                  Endereço do Ollama (omissão localhost:11434)
    DOCUCHAT_OLLAMA_CHAT_MODEL       Omissão: llama3.2
    DOCUCHAT_OLLAMA_EMBEDDING_MODEL  Omissão: nomic-embed-text
+   DOCUCHAT_OLLAMA_NUM_CTX          Janela de contexto do Ollama (omissão: 8192;
+                                    o Ollama usa só 2048 e cortaria o prompt)
    DOCUCHAT_MAX_OUTPUT_TOKENS       Omissão: 2048
    DOCUCHAT_TOP_K                   Passagens usadas por resposta (omissão: 5)
    DOCUCHAT_MAX_FILE_MB             Tamanho máximo por ficheiro (omissão: 25)
@@ -291,8 +293,13 @@
    - Não foi possível testar o upload de ficheiros pelo seletor do browser nas
      verificações visuais; o caminho de ingestão está coberto por testes e foi
      validado por script com a API real.
-   - O modo Ollama está coberto por testes (fábricas, estado, erros), mas não
-     foi exercitado contra um servidor Ollama real nesta máquina.
+   - Modo Ollama testado com um servidor real (llama3.2 + nomic-embed-text):
+     indexa, responde em streaming e extrai campos. Limitação: o
+     nomic-embed-text é centrado no inglês, por isso uma pergunta em português
+     sobre um documento em inglês pode não encontrar a passagem certa (com a
+     pergunta em inglês encontra). Para esse caso usar um embedding
+     multilingue (ollama pull bge-m3 + DOCUCHAT_OLLAMA_EMBEDDING_MODEL=bge-m3)
+     e reindexar. O llama3.2 (3B) é bem menos capaz que o Gemini.
    - OCR local (RapidOCR) perde acentos portugueses.
    - A extração lê no máximo ~60 000 caracteres por documento.
    - Documentos grandes demoram a indexar (limite de pedidos da API gratuita);
@@ -325,3 +332,19 @@
    (Histórico), atualizar as secções afetadas, subir a versão em
    docuchat/__init__.py e a data no topo.
 ================================================================================
+
+
+================================================================================
+ v0.4 - ASSISTENTE PESSOAL (app web)
+================================================================================
+Servidor FastAPI (pasta server/) + interface React/TypeScript (pasta web/, compilada para web/dist).
+Arranque: python -m server [--host 0.0.0.0] [--port 8000]. Compilar: cd web; npm install; npm run build.
+Cofre: novos tipos events, tasks, workouts, prefs (docuchat/vault.py). Vaults antigos continuam a funcionar.
+Segurança: cookie de sessão httponly/SameSite=Strict, cabeçalho anti-CSRF nos pedidos que alteram dados,
+bloqueio por inatividade (30 min), 5 tentativas falhadas = 30 s de espera. A subscrição .ics usa um
+endereço secreto e é só de leitura. Respostas da API nunca ficam em cache no service worker.
+Módulos: docuchat/agenda.py (eventos, RRULE, janelas livres, .ics, texto->eventos), docuchat/training.py
+(CSV Hevy, alertas, progressão, plano), docuchat/retrieval.py (pesquisa híbrida BM25+vetores).
+Chat: o Gemini classifica o pedido (agenda/treino/documentos/geral); se falhar, regras simples.
+Ao treino o modelo só recebe contagens e tipos de exercício, nunca notas livres.
+Testes: python -m pytest (181). Avaliação da fase 0: docs/superpowers/specs/2026-12-04-fase0-resultados.md.

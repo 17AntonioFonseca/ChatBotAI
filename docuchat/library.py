@@ -187,6 +187,19 @@ class Library:
             metadatas=[d.metadata for d in docs],
         )
 
+    def full_docs(self, doc_ids: Sequence[str]) -> list[Document]:
+        """O documento inteiro, uma entrada por página/folha/secção (para documentos pequenos: sem pesquisa)."""
+        docs: list[Document] = []
+        for doc_id in doc_ids:
+            meta, pack = self.get_meta(doc_id), self.vault.get("vecs", doc_id)
+            by_label: dict[str, tuple[int, list[str]]] = {}
+            for c in pack["chunks"]:
+                page, parts = by_label.setdefault(c["label"], (c["page"], []))
+                parts.append(c["text"])
+            for label, (page, parts) in by_label.items():
+                docs.append(Document(page_content="\n".join(parts), metadata={"source": meta.name, "page": page, "label": label}))
+        return docs
+
     def full_text(self, doc_id: str, max_chars: int = 60000) -> str:
         """Texto do documento (para extração estruturada), cortado para caber no modelo."""
         pack = self.vault.get("vecs", doc_id)

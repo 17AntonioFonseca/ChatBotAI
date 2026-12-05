@@ -4,6 +4,24 @@ A tua **biblioteca pessoal e cifrada** de documentos, com conversa, extração d
 
 Interface minimalista, tema claro/escuro, animações discretas (desligadas se o sistema pedir menos movimento).
 
+## Assistente pessoal (v0.4, app web / PWA)
+
+Além dos documentos, o Docu Chat tem agora **Agenda**, **Treino** e um **chat único**, tudo no mesmo cofre cifrado. Funciona no computador e no telemóvel (instalável como app).
+
+- **Hoje**: compromissos, tarefas, tempo livre e alertas de treino
+- **Agenda**: semana, repetições, tarefas, entrada em linguagem natural ("aulas de CSO às terças e quintas…") com confirmação, e subscrição `.ics` para lembretes no telemóvel
+- **Treino**: importa o export CSV da Hevy; progressão, recordes, alertas e plano semanal nos teus tempos livres. Os cálculos são código; o modelo só explica
+- **Chat**: percebe se perguntas sobre agenda, treino ou documentos
+- **Ctrl+K**: paleta de comandos
+
+```powershell
+pip install -r requirements.txt
+cd web; npm install; npm run build; cd ..
+python -m server              # http://127.0.0.1:8000
+```
+
+Para usar no telemóvel de forma privada, instala o [Tailscale](https://tailscale.com) nos dois dispositivos e corre `python -m server --host 0.0.0.0`; abre `http://<nome-do-pc>:8000`. Não exponhas a porta à Internet. Limitações: sem notificações push (usa a subscrição `.ics`) e sem voz.
+
 ## Funcionalidades
 
 **Biblioteca**

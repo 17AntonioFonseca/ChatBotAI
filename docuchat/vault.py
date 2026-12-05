@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from .errors import DocuChatError
 
 META_FILE = "vault.json"
-KINDS = ("docs", "vecs", "chats", "extractions")  # docs = metadados; vecs = blocos + vetores
+KINDS = ("docs", "vecs", "chats", "extractions", "events", "tasks", "workouts", "prefs")  # docs = metadados; vecs = blocos + vetores
 MIN_PASSPHRASE = 8
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 _SCRYPT = {"n": 2**15, "r": 8, "p": 1}
