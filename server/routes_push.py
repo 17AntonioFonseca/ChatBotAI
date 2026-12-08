@@ -33,4 +33,4 @@ def unsubscribe(body: dict = Body(...), state: AppState = Depends(authed), svc=D
 
 @router.post("/test")
 def test(state: AppState = Depends(authed), svc=Depends(service)):
-    return {"sent": svc.send_test()}
+    return svc.send_test()

@@ -16,7 +16,7 @@ from docuchat.vault import VaultError
 
 from .stores import Stores
 
-SUBJECT = os.environ.get("DOCUCHAT_PUSH_SUBJECT", "mailto:docuchat@example.invalid")
+SUBJECT = os.environ.get("DOCUCHAT_PUSH_SUBJECT", "mailto:docuchat@example.com")
 DIGEST_HOUR = 8
 KEEP_SENT = timedelta(days=3)
 
@@ -32,9 +32,11 @@ def webpush_sender(sub: dict, payload: str, vapid_pem: str, subject: str) -> Non
     try:
         webpush(subscription_info=sub, data=payload, vapid_private_key=Vapid.from_pem(vapid_pem.encode()), vapid_claims={"sub": subject}, ttl=3600)
     except WebPushException as exc:
-        if exc.response is not None and exc.response.status_code in (404, 410):
+        resp = exc.response
+        if resp is not None and resp.status_code in (404, 410):
             raise GONE() from exc
-        raise
+        detail = f"{resp.status_code}: {(resp.text or '')[:200]}" if resp is not None else str(exc)[:200]
+        raise RuntimeError(detail) from exc
 
 
 class PushService:
@@ -43,6 +45,7 @@ class PushService:
         self.sender = sender
         self.subject = subject
         self._lock = threading.Lock()
+        self.last_error: str | None = None
 
     # ---------------------------------------------------------------- armazenamento
     def _load(self) -> dict:
@@ -96,6 +99,7 @@ class PushService:
 
     # ---------------------------------------------------------------- envio
     def _deliver(self, data: dict, title: str, body: str, tag: str) -> int:
+        self.last_error: str | None = None
         payload = json.dumps({"title": title, "body": body, "tag": tag, "url": "/"}, ensure_ascii=False)
         alive, delivered = [], 0
         for sub in data["subscriptions"]:
@@ -105,17 +109,19 @@ class PushService:
                 delivered += 1
             except GONE:
                 continue
-            except Exception:  # noqa: BLE001 - falha temporária: mantém a subscrição, tenta no próximo ciclo
+            except Exception as exc:  # noqa: BLE001 - falha temporária: mantém a subscrição, tenta no próximo ciclo
+                self.last_error = str(exc)[:300]
                 alive.append(sub)
         data["subscriptions"] = alive
         return delivered
 
-    def send_test(self) -> int:
+    def send_test(self) -> dict:
         with self._lock:
             data = self._keys(self._load())
+            total = len(data["subscriptions"])
             n = self._deliver(data, "Docu Chat", "Os lembretes estão a funcionar neste aparelho.", "teste")
             self._save(data)
-            return n
+            return {"sent": n, "subscriptions": total, "error": self.last_error if total and not n else None}
 
     def _due(self, now: datetime, s: Stores, sent: dict) -> list[tuple[str, str, str, str]]:
         """(chave, título, texto, tag) dos avisos que já devem sair e ainda não saíram."""

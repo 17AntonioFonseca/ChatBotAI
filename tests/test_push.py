@@ -106,3 +106,16 @@ def test_push_routes(tmp_path):
     assert c.post("/api/push/subscribe", json=SUB, headers=H).json()["subscriptions"] == 1
     assert c.post("/api/push/test", headers=H).json()["sent"] == 1 and rec.sent
     assert c.post("/api/push/unsubscribe", json={"endpoint": SUB["endpoint"]}, headers=H).json()["subscriptions"] == 0
+
+
+def test_test_notification_reports_why_delivery_failed():
+    vault, svc = service(Recorder(fail={SUB["endpoint"]: RuntimeError("403: BadJwtToken")}))
+    svc.subscribe(SUB)
+    r = svc.send_test()
+    assert r["sent"] == 0 and r["subscriptions"] == 1 and "BadJwtToken" in r["error"]
+    assert svc.count() == 1  # falha temporária não apaga a subscrição
+
+
+def test_test_notification_without_devices_says_so():
+    _, svc = service()
+    assert svc.send_test() == {"sent": 0, "subscriptions": 0, "error": None}

@@ -14,7 +14,11 @@ export default function Reminders() {
 
   useEffect(() => {
     if (!supported) return;
-    navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()).then((s) => setOn(!!s && Notification.permission === "granted")).catch(() => {});
+    navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()).then(async (s) => {
+      const ok = !!s && Notification.permission === "granted";
+      setOn(ok);
+      if (ok) await api("/api/push/subscribe", { body: s!.toJSON() });  // volta a registar no servidor (idempotente)
+    }).catch(() => {});
   }, [supported]);
 
   async function enable() {
@@ -36,8 +40,8 @@ export default function Reminders() {
     setOn(false);
   }
   async function test() {
-    const r = await api<{ sent: number }>("/api/push/test", { method: "POST", body: {} });
-    toast(r.sent ? "Enviei uma notificação de teste" : "Nenhum aparelho subscrito");
+    const r = await api<{ sent: number; subscriptions: number; error: string | null }>("/api/push/test", { method: "POST", body: {} });
+    toast(r.sent ? "Enviei uma notificação de teste" : r.subscriptions === 0 ? "O servidor não tem este aparelho. Desativa e ativa os lembretes." : `Falhou o envio: ${r.error ?? "erro desconhecido"}`);
   }
 
   let hint = "";
