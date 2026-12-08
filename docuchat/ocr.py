@@ -15,6 +15,7 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from .config import Settings
+from .text import text_of
 
 OcrFn = Callable[[bytes], str]  # imagem PNG -> texto
 
@@ -70,7 +71,7 @@ def _gemini_ocr(llm) -> OcrFn:
             ]
         )
         out = llm.invoke([msg]).content
-        return out if isinstance(out, str) else "".join(p.get("text", "") for p in out if isinstance(p, dict))
+        return text_of(out, strip=False)
 
     return run
 

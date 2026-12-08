@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 
 from docuchat.agenda import expand, free_slots
+from docuchat.text import text_of
 from docuchat.training import (Plan, alerts, exercise_progress, last_trained, llm_summary, muscle_group, parse_hevy_csv,
                                personal_records, plan_to_events, sets_by_group, suggest_next, weekly_counts, weekly_plan)
 
@@ -122,4 +123,4 @@ def coach(body: dict = Body(default={}), state: AppState = Depends(authed)):
     if not ws:
         raise HTTPException(400, "Importa primeiro o export do Hevy.")
     reply = state.llm().invoke(COACH_PROMPT.format(data=llm_summary(ws, day)))
-    return {"text": str(reply.content).strip(), "alerts": [a.model_dump() for a in alerts(ws, day)]}
+    return {"text": text_of(reply.content), "alerts": [a.model_dump() for a in alerts(ws, day)]}

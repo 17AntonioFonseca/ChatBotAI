@@ -97,3 +97,11 @@ def test_exercise_history_lists_every_working_set_for_the_tooltip(tmp_path):
     hist = c.get("/api/training/exercise", params={"name": "Bench Press (Barbell)", "today": "2026-11-20"}).json()["history"]
     assert hist[0]["sets"] == [{"kg": 60, "reps": 8}, {"kg": 60, "reps": 8}]
     assert hist[1]["sets"] == [{"kg": 62.5, "reps": 8}]
+
+
+def test_coach_handles_gemini_block_replies(tmp_path):
+    blocks = [{"type": "text", "text": "Treina pernas.", "extras": {"signature": "EqMBCq"}}]
+    c = make_client(tmp_path, replies=(blocks,))
+    upload(c)
+    r = c.post("/api/training/coach", json={"today": "2026-11-20"}, headers=H).json()
+    assert r["text"] == "Treina pernas."

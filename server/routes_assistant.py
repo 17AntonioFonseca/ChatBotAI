@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from docuchat.agenda import TZ, WEEKDAYS, expand, parse_events
 from docuchat.errors import explain_error
 from docuchat.rag import to_lc_messages
+from docuchat.text import text_of
 from docuchat.training import llm_summary, weekly_plan
 
 from .app import authed
@@ -74,7 +75,7 @@ def classify(llm, text: str, has_docs: bool) -> str:
 def _stream_llm(llm, system: str, history: list[dict], question: str) -> Iterator[dict]:
     messages = [("system", system), *[(m.type if m.type != "human" else "human", m.content) for m in to_lc_messages(history[-6:])], ("human", question)]
     for chunk in llm.stream(messages):
-        text = chunk.content if isinstance(chunk.content, str) else "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in chunk.content)
+        text = text_of(chunk.content, strip=False)
         if text:
             yield {"type": "token", "text": text}
 

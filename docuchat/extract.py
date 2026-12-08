@@ -13,6 +13,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from .text import text_of
+
 
 class Invoice(BaseModel):
     supplier: str | None = Field(None, description="Nome do fornecedor / emitente")
@@ -90,7 +92,7 @@ def extract(llm: BaseChatModel, text: str, kind: str) -> dict:
         pass  # modelo sem saída estruturada (ex.: alguns locais): pede JSON em texto
     fields = ", ".join(spec.schema.model_fields)
     raw = (PROMPT | llm).invoke({**messages, "text": f"{text}\n\nReply with ONLY a JSON object with keys: {fields}."}).content
-    raw = raw if isinstance(raw, str) else "".join(p.get("text", "") for p in raw if isinstance(p, dict))
+    raw = text_of(raw, strip=False)
     match = re.search(r"\{.*\}", raw, re.S)
     data = json.loads(match.group(0)) if match else {}
     return spec.schema.model_validate({k: v for k, v in data.items() if k in spec.schema.model_fields}).model_dump()
