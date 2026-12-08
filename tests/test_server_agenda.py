@@ -59,7 +59,7 @@ def test_tasks_crud_sorted_open_first_by_due(tmp_path):
     a = c.post("/api/agenda/tasks", json={"title": "B", "due": "2026-12-20"}, headers=H).json()
     c.post("/api/agenda/tasks", json={"title": "A", "due": "2026-12-10"}, headers=H)
     c.put(f"/api/agenda/tasks/{a['id']}", json={"title": "B", "due": "2026-12-20", "done": True}, headers=H)
-    c.post("/api/agenda/tasks", json={"title": "C"}, headers=H)
+    c.post("/api/agenda/tasks", json={"title": "C", "due": "2026-12-15"}, headers=H)
     assert [t["title"] for t in c.get("/api/agenda/tasks").json()] == ["A", "C", "B"]  # abertas por prazo, concluídas no fim
     c.delete(f"/api/agenda/tasks/{a['id']}", headers=H)
     assert len(c.get("/api/agenda/tasks").json()) == 2
@@ -87,3 +87,14 @@ def test_ics_feed_needs_the_secret_token(tmp_path):
     r = TestClient(c.app).get(path)  # sem cookie: é assim que o telemóvel subscreve
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar") and b"BEGIN:VEVENT" in r.content
     assert TestClient(c.app).get("/ics/token-errado.ics").status_code == 404
+
+
+def test_new_task_without_date_gets_today(tmp_path):
+    from datetime import datetime
+
+    from docuchat.agenda import TZ
+    c = make_client(tmp_path)
+    t = c.post("/api/agenda/tasks", json={"title": "Sem data"}, headers=H).json()
+    assert t["due"] == datetime.now(TZ).date().isoformat()
+    kept = c.post("/api/agenda/tasks", json={"title": "Com data", "due": "2027-01-05"}, headers=H).json()
+    assert kept["due"] == "2027-01-05"

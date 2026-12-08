@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { type Occ, type Task, api, fmtDay, hhmm, minutesLabel } from "./api";
+import { type Occ, type Task, api, fmtDay, hhmm, iso, minutesLabel } from "./api";
 import { QuickAdd, colorOf, toast } from "./drafts";
 import { Empty, Icon, spring } from "./ui";
 
@@ -50,7 +50,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
           {d.tasks.length === 0 ? <p className="muted">Sem tarefas para hoje.</p> : d.tasks.map((x) => (
             <button key={x.id} className="task" onClick={() => toggle(x)}>
               <span className="check"><Icon name="check" size={14} /></span>
-              <span>{x.title}{x.due && x.due < new Date().toISOString().slice(0, 10) && <span className="chip" style={{ marginLeft: 8, color: "var(--bad)" }}>atrasada</span>}</span>
+              <span>{x.title}{x.due && x.due < iso(new Date()) && <span className="chip" style={{ marginLeft: 8, color: "var(--bad)" }}>atrasada</span>}</span>
             </button>))}
         </div>,
         <div key="w" className="card stack">

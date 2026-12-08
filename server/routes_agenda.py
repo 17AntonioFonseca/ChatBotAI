@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 
-from docuchat.agenda import Event, Task, expand, free_slots, parse_events, to_ics
+from docuchat.agenda import TZ, Event, Task, expand, free_slots, parse_events, to_ics
 
 from .app import authed
 from .state import AppState
@@ -79,6 +79,8 @@ def list_tasks(state: AppState = Depends(authed)):
 
 @router.post("/tasks")
 def create_task(t: Task, state: AppState = Depends(authed)):
+    if t.due is None:  # as tarefas têm sempre data: por omissão, hoje
+        t = t.model_copy(update={"due": datetime.now(TZ).date()})
     return stores(state).save_task(t).model_dump(mode="json")
 
 

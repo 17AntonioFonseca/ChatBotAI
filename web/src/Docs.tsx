@@ -62,10 +62,10 @@ export default function Docs() {
               <motion.div key={d.id} className={`doc ${sel.includes(d.id) ? "sel" : ""} ${usable ? "" : "off"}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: usable ? 1 : 0.4, y: 0 }} transition={{ ...spring, delay: i * 0.03 }}
                 onClick={() => toggle(d)} role="checkbox" aria-checked={sel.includes(d.id)} aria-disabled={!usable} tabIndex={0} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && toggle(d)}>
                 <span className={`check ${sel.includes(d.id) ? "on" : ""}`}><Icon name="check" size={13} /></span>
-                <div style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 550, overflowWrap: "anywhere" }}>{d.name}</strong>
+                <div style={{ flex: "1 1 140px", minWidth: 0 }}><strong style={{ fontWeight: 550, overflowWrap: "anywhere" }}>{d.name}</strong>
                   <div className="muted small">{d.units} {d.ext === "xlsx" ? "folhas" : "páginas"}{d.ocr_units ? ` · ${d.ocr_units} por OCR` : ""}</div></div>
                 <span className={`tag ${d.engine === "ollama" ? "ok" : "baixa"}`}>{d.engine === "ollama" ? "privado" : "gemini"}</span>
-                {!usable && <button className="btn" style={{ opacity: 1 }} onClick={(e) => { e.stopPropagation(); move(d); }} disabled={busy}>Reindexar para {engine === "ollama" ? "Ollama" : "Gemini"}</button>}
+                {!usable && <button className="btn reindex" style={{ opacity: 1 }} onClick={(e) => { e.stopPropagation(); move(d); }} disabled={busy}>Reindexar para {engine === "ollama" ? "Ollama" : "Gemini"}</button>}
                 <button className="icon-btn" onClick={(e) => { e.stopPropagation(); remove(d); }} aria-label={`Apagar ${d.name}`}><Icon name="trash" size={16} /></button>
               </motion.div>
             );

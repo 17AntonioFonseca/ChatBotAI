@@ -43,12 +43,36 @@ function EventForm({ day, occ, onClose, onSaved }: { day: Date; occ: Occ | null;
   );
 }
 
+function TaskRow({ t, onToggle }: { t: Task; onToggle: (t: Task) => void }) {
+  return (
+    <motion.button layout className="task" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring} onClick={() => onToggle(t)}>
+      <span className={`check ${t.done ? "on" : ""}`}><Icon name="check" size={14} /></span>
+      <span className={t.done ? "done" : ""}>{t.title}</span>{t.due && <span className="chip">{t.due.slice(8)}/{t.due.slice(5, 7)}</span>}
+    </motion.button>
+  );
+}
+
+function groupTasks(tasks: Task[], today: Date) {
+  const t0 = iso(today), t1 = iso(addDays(today, 7));
+  const open = tasks.filter((t) => !t.done);
+  const g = (name: string, f: (t: Task) => boolean) => ({ name, items: open.filter(f) });
+  return [
+    g("Atrasadas", (t) => !!t.due && t.due < t0),
+    g("Hoje", (t) => t.due === t0),
+    g("Esta semana", (t) => !!t.due && t.due > t0 && t.due <= t1),
+    g("Mais tarde", (t) => !!t.due && t.due > t1),
+    g("Sem data", (t) => !t.due),
+  ];
+}
+
 export default function Agenda() {
   const [monday, setMonday] = useState(() => startOfWeek(new Date()));
   const [occ, setOcc] = useState<Occ[] | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [form, setForm] = useState<{ day: Date; occ: Occ | null } | null>(null);
   const [newTask, setNewTask] = useState("");
+  const [newDue, setNewDue] = useState(() => iso(new Date()));
+  const [showDone, setShowDone] = useState(false);
 
   const load = useCallback(async () => {
     const [o, t] = await Promise.all([
@@ -59,6 +83,8 @@ export default function Agenda() {
   }, [monday]);
   useEffect(() => { load().catch((e) => toast(e.message)); }, [load]);
 
+  const groups = groupTasks(tasks, new Date());
+  const done = tasks.filter((t) => t.done);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const todayIso = iso(new Date());
   const label = `${days[0].toLocaleDateString("pt-PT", { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString("pt-PT", { day: "numeric", month: "short" })}`;
@@ -66,7 +92,7 @@ export default function Agenda() {
   async function addTask(e: React.FormEvent) {
     e.preventDefault();
     if (!newTask.trim()) return;
-    await api("/api/agenda/tasks", { body: { title: newTask.trim() } });
+    await api("/api/agenda/tasks", { body: { title: newTask.trim(), due: newDue || iso(new Date()) } });
     setNewTask(""); load();
   }
   async function toggle(t: Task) {
@@ -107,16 +133,22 @@ export default function Agenda() {
       )}
       <div className="card stack">
         <h3>Tarefas</h3>
-        <form onSubmit={addTask} className="row"><input value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="Nova tarefa" aria-label="Nova tarefa" /><button className="btn" disabled={!newTask.trim()}>Adicionar</button></form>
-        {tasks.length === 0 && <Empty icon="check" title="Sem tarefas" hint="Escreve acima para criar a primeira." />}
+        <form onSubmit={addTask} className="row" style={{ flexWrap: "wrap" }}><input value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="Nova tarefa" aria-label="Nova tarefa" style={{ flex: "1 1 100%" }} /><input type="date" value={newDue} onChange={(e) => setNewDue(e.target.value)} aria-label="Data limite" required style={{ flex: 1, minWidth: 0 }} /><button className="btn" disabled={!newTask.trim() || !newDue}>Adicionar</button></form>
+        {tasks.length === 0 && <Empty icon="check" title="Sem tarefas" hint="Escreve acima e escolhe a data limite." />}
         <AnimatePresence initial={false}>
-          {tasks.map((t) => (
-            <motion.button layout key={t.id} className="task" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring} onClick={() => toggle(t)}>
-              <span className={`check ${t.done ? "on" : ""}`}><Icon name="check" size={14} /></span>
-              <span className={t.done ? "done" : ""}>{t.title}</span>{t.due && <span className="chip">{t.due.slice(8)}/{t.due.slice(5, 7)}</span>}
-            </motion.button>
+          {groups.filter((g) => g.items.length).map((g) => (
+            <div key={g.name} className="stack" style={{ gap: 4 }}>
+              <span className="muted small" style={{ fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: g.name === "Atrasadas" ? "var(--bad)" : undefined }}>{g.name}</span>
+              {g.items.map((t) => <TaskRow key={t.id} t={t} onToggle={toggle} />)}
+            </div>
           ))}
         </AnimatePresence>
+        {done.length > 0 && (
+          <div className="stack" style={{ gap: 4 }}>
+            <button className="btn" onClick={() => setShowDone(!showDone)}>{showDone ? "Esconder" : "Mostrar"} concluídas ({done.length})</button>
+            {showDone && done.map((t) => <TaskRow key={t.id} t={t} onToggle={toggle} />)}
+          </div>
+        )}
       </div>
       {form && <EventForm day={form.day} occ={form.occ} onClose={() => setForm(null)} onSaved={load} />}
     </div>
