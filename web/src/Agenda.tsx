@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { type Draft, type Occ, type Task, WD, addDays, api, hhmm, iso, isoTime, startOfWeek } from "./api";
 import { QuickAdd, colorOf, toast } from "./drafts";
-import Reminders from "./Reminders";
 import { Empty, Icon, Sheet, Spinner, spring } from "./ui";
 
 const KINDS = ["aula", "reunião", "entrega", "consulta", "treino", "tarefa", "pessoal"];
@@ -50,7 +49,6 @@ export default function Agenda() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [form, setForm] = useState<{ day: Date; occ: Occ | null } | null>(null);
   const [newTask, setNewTask] = useState("");
-  const [feed, setFeed] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [o, t] = await Promise.all([
@@ -75,11 +73,6 @@ export default function Agenda() {
     setTasks((xs) => xs.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)));
     await api(`/api/agenda/tasks/${t.id}`, { method: "PUT", body: { ...t, done: !t.done } });
   }
-  async function showFeed() {
-    const { path } = await api<{ path: string }>("/api/agenda/feed");
-    setFeed(location.origin + path);
-  }
-
   return (
     <div className="page">
       <div className="page-head">
@@ -124,12 +117,6 @@ export default function Agenda() {
             </motion.button>
           ))}
         </AnimatePresence>
-      </div>
-      <div className="card"><Reminders /></div>
-      <div className="card stack">
-        <h3>No telemóvel</h3>
-        <p className="muted small">Subscreve a agenda no calendário do telemóvel para receberes os lembretes nativos. Só leitura; o endereço é secreto.</p>
-        {feed ? <input readOnly value={feed} onFocus={(e) => e.target.select()} aria-label="Endereço da subscrição" /> : <button className="btn" onClick={showFeed}><Icon name="link" size={16} /> Mostrar endereço</button>}
       </div>
       {form && <EventForm day={form.day} occ={form.occ} onClose={() => setForm(null)} onSaved={load} />}
     </div>

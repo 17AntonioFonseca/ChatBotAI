@@ -98,7 +98,11 @@ export default function App() {
         <nav className="tabbar" aria-label="Principal">
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined}>
-              <Icon name={t.icon} /><span>{t.label}</span>
+              <span className="tab-ico">
+                {tab === t.id && <motion.span layoutId="tabpill" className="tab-pill" transition={spring} />}
+                <Icon name={t.icon} />
+              </span>
+              <span>{t.label}</span>
             </button>
           ))}
         </nav>
