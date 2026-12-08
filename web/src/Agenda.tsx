@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { type Draft, type Occ, type Task, WD, addDays, api, hhmm, iso, isoTime, startOfWeek } from "./api";
 import { QuickAdd, colorOf, toast } from "./drafts";
+import Reminders from "./Reminders";
 import { Empty, Icon, Sheet, Spinner, spring } from "./ui";
 
 const KINDS = ["aula", "reunião", "entrega", "consulta", "treino", "tarefa", "pessoal"];
@@ -124,6 +125,7 @@ export default function Agenda() {
           ))}
         </AnimatePresence>
       </div>
+      <div className="card"><Reminders /></div>
       <div className="card stack">
         <h3>No telemóvel</h3>
         <p className="muted small">Subscreve a agenda no calendário do telemóvel para receberes os lembretes nativos. Só leitura; o endereço é secreto.</p>

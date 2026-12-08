@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, Response
@@ -13,6 +14,7 @@ from docuchat.config import Settings, load_settings
 from docuchat.errors import DocuChatError, explain_error
 from docuchat.vault import WrongPassphraseError
 
+from .push import PushService, start_scheduler, webpush_sender
 from .state import AppState, Throttled
 
 COOKIE = "dc_session"
@@ -65,11 +67,19 @@ def _auth_router() -> APIRouter:
     return router
 
 
-def create_app(settings: Settings | None = None, *, llm_factory=None, embeddings_factory=None, idle_seconds: int = 1800, clock=time.monotonic, static_dir: Path | None = WEB_DIST) -> FastAPI:
-    from . import routes_agenda, routes_assistant, routes_docs, routes_today, routes_training
+def create_app(settings: Settings | None = None, *, llm_factory=None, embeddings_factory=None, idle_seconds: int = 1800, clock=time.monotonic, static_dir: Path | None = WEB_DIST, push_sender=None, push_interval: float | None = 30) -> FastAPI:
+    from . import routes_agenda, routes_assistant, routes_docs, routes_push, routes_today, routes_training
 
-    app = FastAPI(title="Docu Chat", docs_url=None, redoc_url=None)
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        stop = start_scheduler(app.state.push, push_interval) if push_interval else None
+        yield
+        if stop:
+            stop()
+
+    app = FastAPI(title="Docu Chat", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.dc = AppState(settings or load_settings(), llm_factory, embeddings_factory, idle_seconds, clock)
+    app.state.push = PushService(lambda: app.state.dc.vault, push_sender or webpush_sender)
 
     @app.exception_handler(Throttled)
     async def _throttled(_: Request, exc: Throttled):
@@ -88,7 +98,7 @@ def create_app(settings: Settings | None = None, *, llm_factory=None, embeddings
         return JSONResponse({"detail": explain_error(exc)}, status_code=502)
 
     app.include_router(_auth_router())
-    for module in (routes_docs, routes_agenda, routes_training, routes_today, routes_assistant):
+    for module in (routes_docs, routes_agenda, routes_training, routes_today, routes_assistant, routes_push):
         app.include_router(module.router)
     app.include_router(routes_agenda.feed_router)
 

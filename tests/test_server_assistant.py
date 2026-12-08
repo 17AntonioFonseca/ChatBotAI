@@ -88,3 +88,28 @@ def test_today_summary(tmp_path):
     assert [x["title"] for x in t["tasks"]] == ["Atrasada", "Entregar relatório"]
     assert t["next_event"]["title"] == "Reunião" and t["free_minutes"] > 0
     assert t["training"]["has_data"] is False
+
+
+def test_assistant_uses_the_chosen_engine_and_hides_private_docs_from_gemini(tmp_path):
+    from pathlib import Path
+
+    seen = {"llm": [], "emb": []}
+
+    def llm_factory(s):
+        seen["llm"].append(s.provider)
+        return GenericFakeChatModel(messages=iter(AIMessage(content="ok") for _ in range(5)))
+
+    def emb_factory(s):
+        seen["emb"].append(s.provider)
+        return DeterministicFakeEmbedding(size=8)
+
+    app = create_app(Settings(api_key="k", home=tmp_path / "lib", ocr=False), llm_factory=llm_factory, embeddings_factory=emb_factory)
+    c = TestClient(app)
+    c.post("/api/auth/create", json={"passphrase": "uma-frase-segura"}, headers=H)
+    pdf = Path(__file__).resolve().parent.parent / "samples" / "amazon-q3-2025.pdf"
+    c.post("/api/docs", data={"provider": "ollama"}, files=[("files", ("amazon.pdf", pdf.read_bytes(), "application/pdf"))], headers=H)
+    seen["llm"].clear(); seen["emb"].clear()
+    events = ask(c, "resume o documento amazon", provider="gemini")
+    assert events[0]["intent"] != "docs_ask" and "ollama" not in seen["emb"] and set(seen["llm"]) == {"gemini"}
+    events = ask(c, "resume o documento amazon", provider="ollama")
+    assert events[0]["intent"] == "docs_ask" and set(seen["llm"]) == {"gemini", "ollama"}

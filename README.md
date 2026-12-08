@@ -11,7 +11,8 @@ Além dos documentos, o Docu Chat tem agora **Agenda**, **Treino** e um **chat �
 - **Hoje**: compromissos, tarefas, tempo livre e alertas de treino
 - **Agenda**: semana, repetições, tarefas, entrada em linguagem natural ("aulas de CSO às terças e quintas…") com confirmação, e subscrição `.ics` para lembretes no telemóvel
 - **Treino**: importa o export CSV da Hevy; progressão, recordes, alertas e plano semanal nos teus tempos livres. Os cálculos são código; o modelo só explica
-- **Chat**: percebe se perguntas sobre agenda, treino ou documentos
+- **Chat**: percebe se perguntas sobre agenda, treino ou documentos; escolhes o motor (Gemini ou Ollama) por ficheiro e por conversa: o que indexares com o Ollama nunca sai do PC
+- **Lembretes**: notificações no telemóvel antes de cada evento e resumo de tarefas às 8h
 - **Ctrl+K**: paleta de comandos
 
 ```powershell
@@ -20,7 +21,16 @@ cd web; npm install; npm run build; cd ..
 python -m server              # http://127.0.0.1:8000
 ```
 
-Para usar no telemóvel de forma privada, instala o [Tailscale](https://tailscale.com) nos dois dispositivos e corre `python -m server --host 0.0.0.0`; abre `http://<nome-do-pc>:8000`. Não exponhas a porta à Internet. Limitações: sem notificações push (usa a subscrição `.ics`) e sem voz.
+### No iPhone (privado, com HTTPS e lembretes)
+
+1. Instala o [Tailscale](https://tailscale.com/download) no PC e no iPhone (App Store) e entra com a mesma conta. No painel de administração do Tailscale, ativa **MagicDNS** e **HTTPS Certificates**.
+2. No PC, arranque automático (uma vez): `.\scripts\instalar-arranque.ps1`. Para remover: `.\scripts\instalar-arranque.ps1 -Remover`.
+3. No PC, expõe o servidor local com HTTPS, só dentro da tua rede privada: `tailscale serve --bg 8000`.
+4. No iPhone, abre em Safari o endereço `https://<nome-do-pc>.<rede>.ts.net` que o comando mostrar.
+5. Toca em **Partilhar → Adicionar ao ecrã principal** e abre a app a partir desse ícone (o iOS só permite notificações assim).
+6. Na página **Agenda → Lembretes**, toca em **Ativar lembretes**.
+
+Os lembretes saem enquanto o cofre estiver aberto no PC (a sessão dura 12 h sem atividade; muda com `DOCUCHAT_IDLE_SECONDS`, 0 = nunca bloqueia). Depois de reiniciar o PC, abre a app uma vez e introduz a frase-passe. O servidor fica só em `127.0.0.1`: quem o expõe é o Tailscale. Nunca abras a porta ao exterior.
 
 ## Funcionalidades
 

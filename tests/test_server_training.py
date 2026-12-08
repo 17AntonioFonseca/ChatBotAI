@@ -78,3 +78,22 @@ def test_coach_explains_from_numbers(tmp_path):
     upload(c)
     r = c.post("/api/training/coach", json={"today": "2026-11-20"}, headers=H).json()
     assert r["text"] == "Treina pernas esta semana." and r["alerts"] is not None
+
+
+def test_plan_never_uses_days_the_user_excluded(tmp_path):
+    c = make_client(tmp_path)
+    upload(c)
+    c.put("/api/training/prefs", json={"sessions_target": 3, "training_days": [0, 2, 4]}, headers=H)  # seg, qua, sex
+    assert c.get("/api/training/prefs").json()["training_days"] == [0, 2, 4]
+    plan = c.post("/api/training/plan", json={"today": "2026-11-23"}, headers=H).json()
+    assert plan["sessions"] and all(__import__("datetime").date.fromisoformat(s["start"][:10]).weekday() in (0, 2, 4) for s in plan["sessions"])
+    only_sunday = c.post("/api/training/plan", json={"today": "2026-11-23", "days": [6]}, headers=H).json()
+    assert [__import__("datetime").date.fromisoformat(s["start"][:10]).weekday() for s in only_sunday["sessions"]] == [6]
+
+
+def test_exercise_history_lists_every_working_set_for_the_tooltip(tmp_path):
+    c = make_client(tmp_path)
+    upload(c)
+    hist = c.get("/api/training/exercise", params={"name": "Bench Press (Barbell)", "today": "2026-11-20"}).json()["history"]
+    assert hist[0]["sets"] == [{"kg": 60, "reps": 8}, {"kg": 60, "reps": 8}]
+    assert hist[1]["sets"] == [{"kg": 62.5, "reps": 8}]

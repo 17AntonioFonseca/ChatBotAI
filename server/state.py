@@ -79,17 +79,24 @@ class AppState:
             return True
 
     # ---------------------------------------------------------------- recursos
-    def library(self) -> Library:
-        return Library(self.vault, self.settings)
+    def settings_for(self, provider: str | None = None) -> Settings:
+        """Definições para um motor concreto (gemini | ollama). Sem indicação, o motor por omissão."""
+        return self.settings.with_provider(provider) if provider else self.settings
 
-    def llm(self):
-        self._need_model()
-        return self._llm_factory(self.settings)
+    def library(self, provider: str | None = None) -> Library:
+        return Library(self.vault, self.settings_for(provider))
 
-    def embeddings(self):
-        self._need_model()
-        return self._emb_factory(self.settings)
+    def llm(self, provider: str | None = None):
+        s = self.settings_for(provider)
+        self._need_model(s)
+        return self._llm_factory(s)
 
-    def _need_model(self) -> None:
-        if not self.settings.ready:
+    def embeddings(self, provider: str | None = None):
+        s = self.settings_for(provider)
+        self._need_model(s)
+        return self._emb_factory(s)
+
+    @staticmethod
+    def _need_model(settings: Settings) -> None:
+        if not settings.ready:
             raise DocuChatError("Falta a chave do Gemini (GOOGLE_API_KEY) ou escolhe o modo local (DOCUCHAT_PROVIDER=ollama).")

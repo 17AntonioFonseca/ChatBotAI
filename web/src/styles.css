@@ -159,3 +159,26 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
   input, select, textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .skeleton, .spinner, .cursor::after { animation-duration: 0s; } }
+
+/* ---- acrescentos funcionais (motor, lembretes, estado do treino, dias do plano) ---- */
+.mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; font-size: 12px; }
+.warn { color: var(--warn); font-size: 13px; }
+.tag { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; flex: none; font-weight: 600; }
+.tag.alta { color: var(--bad); } .tag.média { color: var(--warn); } .tag.baixa { color: var(--muted); } .tag.ok { color: var(--good); }
+.toggle-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.toggle { padding: 7px 13px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 550; transition: all .15s; }
+.toggle:hover { color: var(--text); }
+.toggle.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+.toggle:disabled { opacity: .4; pointer-events: none; }
+.engine { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.doc.off { opacity: .45; cursor: not-allowed; }
+.prio { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.gauge { display: grid; grid-template-columns: 64px 1fr 112px; gap: 12px; align-items: center; font-size: 13px; padding: 5px 0; }
+.gauge .track { height: 6px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.gauge .fill { display: block; height: 100%; border-radius: 6px; transform-origin: left; }
+.gauge .d { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.plan-session { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border-left: 4px solid var(--accent); }
+.list { display: flex; flex-direction: column; }
+.li { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.li:first-child { border-top: 0; } .li .grow { flex: 1; min-width: 0; } .li .end { margin-left: auto; color: var(--muted); font-size: 13px; }
+.hbar b { text-align: right; font-weight: 600; }

@@ -211,7 +211,8 @@ def exercise_progress(workouts: list[Workout], name: str) -> list[dict]:
             top = _top_set(ex) if ex.name == name else None
             if top:
                 rows.append({"date": w.start.date(), "kg": top.kg, "reps": top.reps, "e1rm": e1rm(top.kg, top.reps),
-                             "volume": sum((s.kg or 0) * (s.reps or 0) for s in _working(ex))})
+                             "volume": sum((s.kg or 0) * (s.reps or 0) for s in _working(ex)),
+                             "sets": [{"kg": s.kg, "reps": s.reps} for s in _working(ex)]})
     return rows
 
 
@@ -351,10 +352,16 @@ def _pick_days(days: list[date], n: int) -> list[date]:
     return sorted(chosen)
 
 
-def weekly_plan(workouts: list[Workout], slots_by_day: dict[date, list[Slot]], today: date, sessions_target: int = 3, session_minutes: int = 60) -> Plan:
+def weekly_plan(workouts: list[Workout], slots_by_day: dict[date, list[Slot]], today: date, sessions_target: int = 3, session_minutes: int = 60, allowed_weekdays: set[int] | None = None) -> Plan:
+    """`allowed_weekdays`: dias em que o utilizador pode treinar (0 = segunda). None = todos."""
     plan = Plan()
+    if allowed_weekdays is not None and not allowed_weekdays:
+        plan.warnings.append("Não escolheste nenhum dia para treinar.")
+        return plan
     usable: dict[date, Slot] = {}
     for d in sorted(slots_by_day):
+        if allowed_weekdays is not None and d.weekday() not in allowed_weekdays:
+            continue
         fits = [s for s in slots_by_day[d] if d >= today and s.minutes >= session_minutes]
         if fits:
             usable[d] = fits[0]
@@ -363,7 +370,7 @@ def weekly_plan(workouts: list[Workout], slots_by_day: dict[date, list[Slot]], t
         return plan
     days = _pick_days(list(usable), sessions_target)
     if len(days) < sessions_target:
-        plan.warnings.append(f"Só encontrei {len(days)} janela(s) livre(s) para {sessions_target} treinos.")
+        plan.warnings.append(f"Pediste {sessions_target} treinos, mas só encontrei {len(days)} dia(s) possível(is) com tempo livre.")
     last = last_trained(workouts)
     stale = lambda g: (today - last[g]).days if g in last else 30  # noqa: E731  nunca treinado: prioridade moderada
     splits = sorted(_SPLITS, key=lambda sp: -stale(sp[0]))[: len(days)]

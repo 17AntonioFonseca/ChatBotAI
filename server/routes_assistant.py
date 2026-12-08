@@ -17,7 +17,7 @@ from docuchat.rag import to_lc_messages
 from docuchat.training import llm_summary, weekly_plan
 
 from .app import authed
-from .routes_docs import answer_from_docs, line
+from .routes_docs import _provider, answer_from_docs, engine_of, line
 from .routes_today import today_summary
 from .routes_training import _slots_for_week
 from .state import AppState
@@ -90,9 +90,12 @@ def _agenda_context(s: Stores, now: datetime) -> str:
     return "Compromissos dos próximos 14 dias:\n" + "\n".join(rows) + "\nTarefas por fazer:\n" + "\n".join(tasks)
 
 
-def run(state: AppState, question: str, history: list[dict], doc_ids: list[str], now: datetime) -> Iterator[dict]:
-    s, llm = Stores(state.vault), state.llm()
-    has_docs = bool(state.library().docs())
+def run(state: AppState, question: str, history: list[dict], doc_ids: list[str], now: datetime, provider: str | None = None) -> Iterator[dict]:
+    provider = provider or state.settings.provider
+    s, llm = Stores(state.vault), state.llm(provider)
+    # só os documentos do motor escolhido: os privados (Ollama) nunca vão ao Gemini
+    usable = [m.id for m in state.library(provider).docs() if engine_of(m) == provider]
+    has_docs = bool(usable)
     intent = classify(llm, question, has_docs)
     yield {"type": "intent", "intent": intent}
     system = BASE.format(weekday=WEEKDAYS[now.weekday()], today=now.date().isoformat())
@@ -109,15 +112,15 @@ def run(state: AppState, question: str, history: list[dict], doc_ids: list[str],
             return
         if intent == "training_plan":
             prefs = s.prefs()
-            plan = weekly_plan(workouts, _slots_for_week(s, now.date()), now.date(), prefs["sessions_target"], prefs["session_minutes"])
+            plan = weekly_plan(workouts, _slots_for_week(s, now.date()), now.date(), prefs["sessions_target"], prefs["session_minutes"], set(prefs["training_days"]))
             yield {"type": "plan", "plan": plan.model_dump(mode="json")}
             facts = f"Plano calculado: {plan.model_dump(mode='json')}"
         else:
             facts = f"Dados de treino: {llm_summary(workouts, now.date())}"
         yield from _stream_llm(llm, system + "\nÉs treinador pessoal prudente. Usa só estes números, não inventes.\n" + facts, history, question)
     elif intent == "docs_ask" and has_docs:
-        ids = doc_ids or [m.id for m in state.library().docs()]
-        yield from answer_from_docs(state, ids, question, history)
+        ids = [i for i in doc_ids if i in usable] or usable
+        yield from answer_from_docs(state, ids, question, history, provider)
     else:
         yield from _stream_llm(llm, system, history, question)
 
@@ -135,7 +138,7 @@ def assistant(body: dict = Body(...), state: AppState = Depends(authed)):
 
     def stream() -> Iterator[str]:
         try:
-            for event in run(state, question, history, list(body.get("doc_ids", [])), now):
+            for event in run(state, question, history, list(body.get("doc_ids", [])), now, _provider(body.get("provider"))):
                 yield line(event)
         except Exception as exc:  # noqa: BLE001
             yield line({"type": "error", "message": explain_error(exc)})

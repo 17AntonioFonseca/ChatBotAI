@@ -348,3 +348,12 @@ Módulos: docuchat/agenda.py (eventos, RRULE, janelas livres, .ics, texto->event
 Chat: o Gemini classifica o pedido (agenda/treino/documentos/geral); se falhar, regras simples.
 Ao treino o modelo só recebe contagens e tipos de exercício, nunca notas livres.
 Testes: python -m pytest (181). Avaliação da fase 0: docs/superpowers/specs/2026-12-04-fase0-resultados.md.
+
+v0.4 (continuação)
+- Motor por ficheiro: cada documento fica indexado com um motor (gemini | ollama). Um documento do Ollama nunca é enviado ao Gemini:
+  o servidor recusa a conversa (400) em vez de o enviar. Para mudar de motor é preciso reindexar (com aviso).
+- Plano de treino: o utilizador escolhe quantos treinos e em que dias da semana pode treinar (guardado em prefs.training_days).
+- Lembretes (server/push.py): Web Push com VAPID; chaves e subscrições ficam no cofre. Agendador a cada 30 s com o cofre aberto.
+  Avisa antes de cada evento (reminder_min) e resume as tarefas às 8h. DOCUCHAT_PUSH_SUBJECT define o contacto VAPID (mailto:).
+- Arranque: scripts/instalar-arranque.ps1 cria a tarefa "DocuChat" (início de sessão). Acesso externo só via Tailscale (tailscale serve).
+Testes: 198.

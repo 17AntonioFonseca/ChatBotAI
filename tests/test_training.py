@@ -170,3 +170,25 @@ def test_alerts_cap_stagnation_noise_to_the_longest_streaks():
     ws = [wk(d, [(n, [(50, 8)]) for n in names]) for d in ("2026-11-20", "2026-11-23", "2026-11-26", "2026-11-30")]
     stagn = [a for a in alerts(ws, today=date(2026, 12, 2)) if a.kind == "estagnacao"]
     assert len(stagn) == 3
+
+
+def test_weekly_plan_respects_allowed_weekdays():
+    # 7/12 segunda ... 13/12 domingo, todos livres
+    slots = day_slots({f"2026-12-{d:02d}": (17, 20) for d in range(7, 14)})
+    plan = weekly_plan([], slots, today=date(2026, 12, 7), sessions_target=3, session_minutes=60, allowed_weekdays={0, 2, 4, 5})
+    assert len(plan.sessions) == 3
+    assert all(s.date.weekday() in {0, 2, 4, 5} for s in plan.sessions)
+    assert all(s.date.weekday() != 6 for s in plan.sessions)  # nunca ao domingo
+
+
+def test_weekly_plan_warns_when_allowed_days_are_too_few():
+    slots = day_slots({f"2026-12-{d:02d}": (17, 20) for d in range(7, 14)})
+    plan = weekly_plan([], slots, today=date(2026, 12, 7), sessions_target=4, session_minutes=60, allowed_weekdays={1, 3})
+    assert [s.date.weekday() for s in plan.sessions] == [1, 3]
+    assert any("4 treinos" in w and "2" in w for w in plan.warnings)
+
+
+def test_weekly_plan_with_no_allowed_days_explains():
+    slots = day_slots({"2026-12-07": (17, 20)})
+    plan = weekly_plan([], slots, today=date(2026, 12, 7), allowed_weekdays=set())
+    assert plan.sessions == [] and plan.warnings

@@ -76,7 +76,11 @@ def get_prefs(state: AppState = Depends(authed)):
 
 @router.put("/prefs")
 def put_prefs(body: dict = Body(...), state: AppState = Depends(authed)):
-    return Stores(state.vault).set_prefs(**{k: v for k, v in body.items() if isinstance(v, int)})
+    changes = {k: v for k, v in body.items() if isinstance(v, int) and not isinstance(v, bool)}
+    days = body.get("training_days")
+    if isinstance(days, list):
+        changes["training_days"] = sorted({int(d) for d in days if isinstance(d, int) and 0 <= d <= 6})
+    return Stores(state.vault).set_prefs(**changes)
 
 
 def _slots_for_week(s: Stores, start: date, days: int = 7):
@@ -95,7 +99,9 @@ def plan(body: dict = Body(default={}), state: AppState = Depends(authed)):
     s = Stores(state.vault)
     day = _today(body.get("today"))
     prefs = s.prefs()
-    p = weekly_plan(s.workouts(), _slots_for_week(s, day), day, prefs["sessions_target"], prefs["session_minutes"])
+    days = body.get("days", prefs["training_days"])
+    allowed = {int(d) for d in days if isinstance(d, int) and 0 <= d <= 6}
+    p = weekly_plan(s.workouts(), _slots_for_week(s, day), day, prefs["sessions_target"], prefs["session_minutes"], allowed)
     return p.model_dump(mode="json")
 
 

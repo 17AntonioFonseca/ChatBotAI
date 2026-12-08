@@ -9,7 +9,7 @@ from docuchat.agenda import Event, Task
 from docuchat.training import Workout
 from docuchat.vault import VaultError
 
-DEFAULT_PREFS = {"sessions_target": 3, "session_minutes": 60, "day_start": 8, "day_end": 22, "feed_token": None}
+DEFAULT_PREFS = {"sessions_target": 3, "session_minutes": 60, "day_start": 8, "day_end": 22, "feed_token": None, "training_days": [0, 1, 2, 3, 4, 5, 6]}
 
 
 class Stores:
