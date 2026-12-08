@@ -1,5 +1,5 @@
 // Só guarda o "casco" da app para abrir depressa. Nunca guarda respostas da API (dados privados).
-const CACHE = "docuchat-shell-v2";
+const CACHE = "docuchat-shell-v3";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon.svg"]))); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
@@ -10,7 +10,7 @@ self.addEventListener("fetch", (e) => {
 
 // Lembretes push (o servidor envia título e texto; nada sensível além do que aparece no ecrã).
 self.addEventListener("push", (e) => {
-  let d = { title: "Docu Chat", body: "" };
+  let d = { title: "Personal Goat", body: "" };
   try { d = { ...d, ...e.data.json() }; } catch { /* sem corpo */ }
   e.waitUntil(self.registration.showNotification(d.title, { body: d.body, tag: d.tag, icon: "/icon.svg", badge: "/icon.svg", data: { url: d.url || "/" } }));
 });

@@ -77,7 +77,7 @@ def create_app(settings: Settings | None = None, *, llm_factory=None, embeddings
         if stop:
             stop()
 
-    app = FastAPI(title="Docu Chat", docs_url=None, redoc_url=None, lifespan=lifespan)
+    app = FastAPI(title="Personal Goat", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.dc = AppState(settings or load_settings(), llm_factory, embeddings_factory, idle_seconds, clock)
     app.state.push = PushService(lambda: app.state.dc.vault, push_sender or webpush_sender)
 

@@ -119,7 +119,7 @@ class PushService:
         with self._lock:
             data = self._keys(self._load())
             total = len(data["subscriptions"])
-            n = self._deliver(data, "Docu Chat", "Os lembretes estão a funcionar neste aparelho.", "teste")
+            n = self._deliver(data, "Personal Goat", "Os lembretes estão a funcionar neste aparelho.", "teste")
             self._save(data)
             return {"sent": n, "subscriptions": total, "error": self.last_error if total and not n else None}
 

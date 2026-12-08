@@ -33,7 +33,7 @@ function Unlock({ exists, onDone }: { exists: boolean; onDone: () => void }) {
     <div className="unlock">
       <motion.form className="unlock-card" onSubmit={submit} initial={{ opacity: 0, y: 20, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}>
         <motion.div className="orb" animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }} />
-        <div><h1>Docu Chat</h1><p className="muted">{exists ? "Introduz a tua frase-passe para abrir o cofre." : "Cria a frase-passe do teu cofre. Sem ela ninguém abre os teus dados, nem eu."}</p></div>
+        <div><h1>Personal Goat</h1><p className="muted">{exists ? "Introduz a tua frase-passe para abrir o cofre." : "Cria a frase-passe do teu cofre. Sem ela ninguém abre os teus dados, nem eu."}</p></div>
         <input type="password" autoFocus autoComplete={exists ? "current-password" : "new-password"} placeholder="Frase-passe" value={pass} onChange={(e) => setPass(e.target.value)} aria-label="Frase-passe" />
         {!exists && <input type="password" autoComplete="new-password" placeholder="Repete a frase-passe" value={again} onChange={(e) => setAgain(e.target.value)} aria-label="Repete a frase-passe" />}
         <AnimatePresence>{err && <motion.p className="error" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: [0, -6, 6, -3, 0] }} exit={{ opacity: 0 }}>{err}</motion.p>}</AnimatePresence>
@@ -79,7 +79,7 @@ export default function App() {
     <LayoutGroup>
       <div className="app">
         <nav className="side" aria-label="Principal">
-          <div className="brand"><i /> Docu Chat</div>
+          <div className="brand"><i /> Personal Goat</div>
           {TABS.map((t) => (
             <button key={t.id} className={`nav-item ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined}>
               {tab === t.id && <motion.span layoutId="pill" className="nav-pill" transition={spring} />}

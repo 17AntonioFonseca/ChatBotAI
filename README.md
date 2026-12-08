@@ -1,4 +1,4 @@
-# Docu Chat
+# Personal Goat
 
 A tua **biblioteca pessoal e cifrada** de documentos, com conversa, extração de dados e prazos. Carregas ficheiros, fazes perguntas em linguagem natural e recebes respostas **só com base no que lá está**, com a indicação de onde saiu cada facto.
 
@@ -6,7 +6,7 @@ Interface minimalista, tema claro/escuro, animações discretas (desligadas se o
 
 ## Assistente pessoal (v0.4, app web / PWA)
 
-Além dos documentos, o Docu Chat tem agora **Agenda**, **Treino** e um **chat único**, tudo no mesmo cofre cifrado. Funciona no computador e no telemóvel (instalável como app).
+Além dos documentos, o Personal Goat tem agora **Agenda**, **Treino** e um **chat único**, tudo no mesmo cofre cifrado. Funciona no computador e no telemóvel (instalável como app).
 
 - **Hoje**: compromissos, tarefas, tempo livre e alertas de treino
 - **Agenda**: semana, repetições, tarefas, entrada em linguagem natural ("aulas de CSO às terças e quintas…") com confirmação, e subscrição `.ics` para lembretes no telemóvel
