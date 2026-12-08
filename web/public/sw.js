@@ -1,5 +1,5 @@
 // Só guarda o "casco" da app para abrir depressa. Nunca guarda respostas da API (dados privados).
-const CACHE = "docuchat-shell-v1";
+const CACHE = "docuchat-shell-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/icon.svg"]))); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {

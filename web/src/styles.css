@@ -9,7 +9,7 @@
   --accent: #4f5df0; --accent-ink: #fff; color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body, #root { height: 100%; }
+html, body, #root { height: 100%; min-height: 100dvh; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 26px; letter-spacing: -0.02em; font-weight: 650; }
@@ -145,11 +145,11 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 /* ---- telemóvel ---- */
 @media (max-width: 900px) { .week { grid-template-columns: 1fr; } .day { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: center; } .day-head { width: 64px; flex-direction: column; } }
 @media (max-width: 760px) {
-  .app { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100dvh; }
   .side { display: none; }
-  main { padding: calc(20px + var(--safe-t)) 16px 24px; }
-  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; padding: 6px 6px max(2px, calc(var(--safe-b) - 26px)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
-  .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .01em; position: relative; padding: 0; min-height: 52px; -webkit-tap-highlight-color: transparent; transition: color .15s; }
+  main { padding: calc(20px + var(--safe-t)) 16px calc(84px + var(--safe-b)); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; padding: 4px 6px max(0px, calc(var(--safe-b) - 30px)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
+  .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .01em; position: relative; padding: 0; min-height: 50px; -webkit-tap-highlight-color: transparent; transition: color .15s; }
   .tabbar button:active .tab-ico { transform: scale(.92); }
   .tabbar button.on { color: var(--accent); }
   .tab-ico { position: relative; display: grid; place-items: center; width: 56px; height: 32px; transition: transform .12s; }
