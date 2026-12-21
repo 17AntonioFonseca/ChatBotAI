@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { type Draft, type Occ, type Task, WD, addDays, api, hhmm, iso, isoTime, startOfWeek } from "./api";
 import { QuickAdd, colorOf, toast } from "./drafts";
+import Reminders from "./Reminders";
 import { Empty, Icon, Sheet, Spinner, spring } from "./ui";
 
 const KINDS = ["aula", "reunião", "entrega", "consulta", "treino", "tarefa", "pessoal"];
@@ -150,6 +151,7 @@ export default function Agenda() {
           </div>
         )}
       </div>
+      <Reminders />
       {form && <EventForm day={form.day} occ={form.occ} onClose={() => setForm(null)} onSaved={load} />}
     </div>
   );

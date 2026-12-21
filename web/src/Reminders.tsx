@@ -8,17 +8,17 @@ const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platfor
 const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
 
 export default function Reminders() {
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState<boolean | null>(null);  // null = ainda a verificar
   const [busy, setBusy] = useState(false);
   const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
   useEffect(() => {
-    if (!supported) return;
+    if (!supported) { setOn(false); return; }
     navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()).then(async (s) => {
       const ok = !!s && Notification.permission === "granted";
       setOn(ok);
       if (ok) await api("/api/push/subscribe", { body: s!.toJSON() });  // volta a registar no servidor (idempotente)
-    }).catch(() => {});
+    }).catch(() => setOn(false));
   }, [supported]);
 
   async function enable() {
@@ -33,30 +33,20 @@ export default function Reminders() {
       toast("Lembretes ativados neste aparelho");
     } catch (e: any) { toast(e.message); } finally { setBusy(false); }
   }
-  async function disable() {
-    const reg = await navigator.serviceWorker.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) { await api("/api/push/unsubscribe", { body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); }
-    setOn(false);
-  }
-  async function test() {
-    const r = await api<{ sent: number; subscriptions: number; error: string | null }>("/api/push/test", { method: "POST", body: {} });
-    toast(r.sent ? "Enviei uma notificação de teste" : r.subscriptions === 0 ? "O servidor não tem este aparelho. Desativa e ativa os lembretes." : `Falhou o envio: ${r.error ?? "erro desconhecido"}`);
-  }
-
   let hint = "";
   if (!window.isSecureContext) hint = "As notificações precisam de HTTPS. Abre a app pelo endereço https do Tailscale.";
   else if (isIOS && !standalone) hint = "No iPhone: toca em Partilhar → “Adicionar ao ecrã principal” e abre a app a partir desse ícone. Só assim o iOS permite notificações.";
   else if (!supported) hint = "Este navegador não suporta notificações.";
 
+  // Só aparece quando este aparelho ainda não tem lembretes (por exemplo, num endereço novo); depois de ativos, desaparece.
+  if (on !== false || (!hint && !supported)) return null;
   return (
-    <div className="stack">
+    <div className="card stack">
       <h3>Lembretes</h3>
-      <p className="muted small">Aviso antes de cada evento (ao tempo definido no evento) e um resumo das tarefas às 8h. Funcionam enquanto o cofre estiver aberto no PC.</p>
+      <p className="muted small">Ativa os avisos antes de cada evento e o resumo das tarefas às 8h neste aparelho. Funcionam enquanto o cofre estiver aberto no servidor.</p>
       {hint && <p className="warn">{hint}</p>}
       <div className="row">
-        {on ? <><span className="tag ok">ativos</span><button className="btn" onClick={test}>Enviar teste</button><button className="btn" onClick={disable}>Desativar</button></>
-          : <button className="btn primary" onClick={enable} disabled={busy || !!hint}>{busy ? <Spinner /> : <Icon name="bolt" size={16} />} Ativar lembretes</button>}
+        <button className="btn primary" onClick={enable} disabled={busy || !!hint}>{busy ? <Spinner /> : <Icon name="bolt" size={16} />} Ativar lembretes</button>
       </div>
     </div>
   );

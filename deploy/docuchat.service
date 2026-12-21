@@ -1,0 +1,30 @@
+[Unit]
+Description=Personal Goat (servidor)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=docuchat
+Group=docuchat
+WorkingDirectory=/opt/docuchat
+EnvironmentFile=/etc/docuchat/env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Só escuta no próprio servidor: quem o expõe à rede privada é o "tailscale serve"
+ExecStart=/opt/docuchat/.venv/bin/python -m server --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+
+# Isolamento: o serviço só escreve na pasta do cofre
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/docuchat
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
