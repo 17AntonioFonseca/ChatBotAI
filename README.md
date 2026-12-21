@@ -129,7 +129,3 @@ Alertas e briefing diário · pasta vigiada · mais tipos de extração · calen
 ## Licença
 
 MIT
-
-## Servidor sempre ligado
-
-Para a app funcionar com o PC desligado, o servidor pode correr numa máquina gratuita da Oracle, só acessível pela rede privada Tailscale. Guia completo em [deploy/README.md](deploy/README.md).

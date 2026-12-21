@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { type Occ, type Task, api, fmtDay, hhmm, iso, minutesLabel } from "./api";
+import { type Occ, type Task, api, fmtDay, hhmm, iso, minutesLabel, peek } from "./api";
 import { QuickAdd, colorOf, toast } from "./drafts";
 import { Empty, Icon, spring } from "./ui";
 
@@ -12,7 +12,7 @@ interface TodayData {
 const greet = () => { const h = new Date().getHours(); return h < 6 ? "Boa noite" : h < 13 ? "Bom dia" : h < 20 ? "Boa tarde" : "Boa noite"; };
 
 export default function Today({ go }: { go: (tab: string) => void }) {
-  const [d, setD] = useState<TodayData | null>(null);
+  const [d, setD] = useState<TodayData | null>(() => peek<TodayData>("/api/today"));
   const load = useCallback(() => api<TodayData>("/api/today").then(setD).catch((e) => toast(e.message)), []);
   useEffect(() => { load(); }, [load]);
 

@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "./api";
+import { api, peek } from "./api";
 import Chat from "./Chat";
 import { toast } from "./drafts";
 import { EnginePicker, useEngine } from "./engine";
@@ -10,7 +10,7 @@ interface Doc { id: string; name: string; ext: string; units: number; ocr_units:
 
 export default function Docs() {
   const [engine] = useEngine();
-  const [docs, setDocs] = useState<Doc[] | null>(null);
+  const [docs, setDocs] = useState<Doc[] | null>(() => peek<Doc[]>("/api/docs"));
   const [sel, setSel] = useState<string[]>([]);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);

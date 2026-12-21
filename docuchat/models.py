@@ -12,7 +12,7 @@ def make_embeddings(settings: Settings) -> Embeddings:
     if settings.is_local:
         from langchain_ollama import OllamaEmbeddings
 
-        return OllamaEmbeddings(model=settings.ollama_embedding_model, base_url=settings.ollama_base_url)
+        return OllamaEmbeddings(model=settings.ollama_embedding_model, base_url=settings.ollama_base_url, keep_alive=settings.ollama_keep_alive)
 
     from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
@@ -28,6 +28,7 @@ def make_llm(settings: Settings) -> BaseChatModel:
             base_url=settings.ollama_base_url,
             num_predict=settings.max_output_tokens,
             num_ctx=settings.ollama_num_ctx,
+            keep_alive=settings.ollama_keep_alive,
             reasoning=settings.ollama_reasoning,
             temperature=0.3,
         )

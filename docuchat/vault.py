@@ -53,10 +53,18 @@ def _atomic_write(path: Path, data: bytes) -> None:
         raise
 
 
+_CACHE_ITEM_MAX = 2_000_000  # itens maiores (vetores de documentos grandes) não ficam em memória
+_CACHE_TOTAL_MAX = 64_000_000
+
+
 class Vault:
     def __init__(self, root: Path, key: bytes):
         self.root = Path(root)
         self._fernet = Fernet(key)
+        # Cache do conteúdo já decifrado. Cada entrada só vale enquanto o ficheiro não mudar (data e tamanho),
+        # por isso alterações feitas por outro processo são vistas, e uma adulteração continua a ser detetada.
+        self._cache: dict[Path, tuple[int, int, str]] = {}
+        self._cache_bytes = 0
 
     # ------------------------------------------------------------------ ciclo de vida
     @staticmethod
@@ -106,16 +114,36 @@ class Vault:
 
     def put(self, kind: str, obj_id: str, obj: dict) -> None:
         payload = json.dumps(obj, ensure_ascii=False).encode("utf-8")
-        _atomic_write(self._path(kind, obj_id), self._fernet.encrypt(payload))
+        path = self._path(kind, obj_id)
+        _atomic_write(path, self._fernet.encrypt(payload))
+        self._forget(path)
+
+    def _forget(self, path: Path) -> None:
+        old = self._cache.pop(path, None)
+        if old:
+            self._cache_bytes -= len(old[2])
 
     def get(self, kind: str, obj_id: str) -> dict:
+        path = self._path(kind, obj_id)
         try:
-            token = self._path(kind, obj_id).read_bytes()
-            return json.loads(self._fernet.decrypt(token))
+            st = path.stat()
+            hit = self._cache.get(path)
+            if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+                return json.loads(hit[2])
+            text = self._fernet.decrypt(path.read_bytes()).decode("utf-8")
         except FileNotFoundError:
+            self._forget(path)
             raise VaultError("Item não encontrado.") from None
         except InvalidToken:
+            self._forget(path)
             raise VaultError("Um ficheiro da biblioteca está danificado ou foi alterado.") from None
+        if len(text) <= _CACHE_ITEM_MAX:
+            if self._cache_bytes + len(text) > _CACHE_TOTAL_MAX:
+                self._cache.clear(); self._cache_bytes = 0
+            self._forget(path)
+            self._cache[path] = (st.st_mtime_ns, st.st_size, text)
+            self._cache_bytes += len(text)
+        return json.loads(text)
 
     def ids(self, kind: str) -> list[str]:
         folder = self.root / kind
@@ -124,7 +152,9 @@ class Vault:
         return sorted(p.stem for p in folder.glob("*.bin"))
 
     def delete(self, kind: str, obj_id: str) -> None:
-        self._path(kind, obj_id).unlink(missing_ok=True)
+        path = self._path(kind, obj_id)
+        path.unlink(missing_ok=True)
+        self._forget(path)
 
     # ------------------------------------------------------------------ manutenção
     def change_passphrase(self, old: str, new: str) -> "Vault":

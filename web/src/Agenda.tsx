@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { type Draft, type Occ, type Task, WD, addDays, api, hhmm, iso, isoTime, startOfWeek } from "./api";
+import { type Draft, type Occ, type Task, WD, addDays, api, hhmm, iso, isoTime, peek, startOfWeek } from "./api";
 import { QuickAdd, colorOf, toast } from "./drafts";
 import Reminders from "./Reminders";
 import { Empty, Icon, Sheet, Spinner, spring } from "./ui";
@@ -66,10 +66,12 @@ function groupTasks(tasks: Task[], today: Date) {
   ];
 }
 
+const eventsUrl = (monday: Date) => `/api/agenda/events?start=${iso(monday)}T00:00&end=${iso(addDays(monday, 7))}T00:00`;
+
 export default function Agenda() {
   const [monday, setMonday] = useState(() => startOfWeek(new Date()));
-  const [occ, setOcc] = useState<Occ[] | null>(null);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [occ, setOcc] = useState<Occ[] | null>(() => peek<Occ[]>(eventsUrl(startOfWeek(new Date()))));
+  const [tasks, setTasks] = useState<Task[]>(() => peek<Task[]>("/api/agenda/tasks") ?? []);
   const [form, setForm] = useState<{ day: Date; occ: Occ | null } | null>(null);
   const [newTask, setNewTask] = useState("");
   const [newDue, setNewDue] = useState(() => iso(new Date()));
@@ -77,7 +79,7 @@ export default function Agenda() {
 
   const load = useCallback(async () => {
     const [o, t] = await Promise.all([
-      api<Occ[]>(`/api/agenda/events?start=${iso(monday)}T00:00&end=${iso(addDays(monday, 7))}T00:00`),
+      api<Occ[]>(eventsUrl(monday)),
       api<Task[]>("/api/agenda/tasks"),
     ]);
     setOcc(o); setTasks(t);

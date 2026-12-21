@@ -81,3 +81,49 @@ def test_memory_vault_same_interface_and_isolated_copies():
     assert m.ids("chats") == ["x"]
     m.delete("chats", "x")
     assert m.ids("chats") == []
+
+
+class CountingFernet:
+    """Conta quantas vezes se decifra, para provar que a cache evita trabalho repetido."""
+
+    def __init__(self, inner):
+        self.inner, self.decrypts = inner, 0
+
+    def encrypt(self, data):
+        return self.inner.encrypt(data)
+
+    def decrypt(self, token):
+        self.decrypts += 1
+        return self.inner.decrypt(token)
+
+
+def test_repeated_reads_decrypt_only_once(tmp_path):
+    v = Vault.create(tmp_path / "lib", "uma-frase-segura")
+    v.put("tasks", "a", {"title": "A"})
+    v._fernet = CountingFernet(v._fernet)
+    for _ in range(5):
+        assert v.get("tasks", "a") == {"title": "A"}
+    assert v._fernet.decrypts == 1
+
+
+def test_cache_sees_own_writes_and_returns_independent_copies(tmp_path):
+    v = Vault.create(tmp_path / "lib", "uma-frase-segura")
+    v.put("tasks", "a", {"title": "A", "tags": []})
+    first = v.get("tasks", "a")
+    first["tags"].append("mexi")  # alterar o resultado não pode estragar a cache
+    assert v.get("tasks", "a") == {"title": "A", "tags": []}
+    v.put("tasks", "a", {"title": "B", "tags": []})
+    assert v.get("tasks", "a")["title"] == "B"
+
+
+def test_cache_sees_changes_made_by_another_process(tmp_path):
+    root = tmp_path / "lib"
+    v = Vault.create(root, "uma-frase-segura")
+    v.put("tasks", "a", {"title": "A"})
+    assert v.get("tasks", "a")["title"] == "A"
+    other = Vault.unlock(root, "uma-frase-segura")  # ex.: a interface antiga a gravar na mesma pasta
+    other.put("tasks", "a", {"title": "Mudou noutro sítio"})
+    assert v.get("tasks", "a")["title"] == "Mudou noutro sítio"
+    other.delete("tasks", "a")
+    with pytest.raises(VaultError):
+        v.get("tasks", "a")

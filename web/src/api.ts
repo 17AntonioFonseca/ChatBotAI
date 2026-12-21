@@ -11,6 +11,11 @@ async function fail(r: Response): Promise<never> {
   throw new ApiError(r.status, detail);
 }
 
+// Últimas leituras, só em memória (desaparecem ao fechar a app e ao bloquear o cofre).
+// Servem para mostrar logo o ecrã ao mudar de separador, enquanto os dados novos chegam.
+const memo = new Map<string, unknown>();
+export function peek<T>(path: string): T | null { return (memo.get(path) as T | undefined) ?? null; }
+
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const method = init.method ?? (init.body || init.form ? "POST" : "GET");
   // Só as leituras têm limite de tempo; gravar, enviar ficheiros e pedir ao modelo podem demorar.
@@ -29,7 +34,10 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
     throw new ApiError(0, "Não consegui ligar ao servidor. O PC está ligado e o Tailscale ativo?");
   } finally { clearTimeout(timer); }
   if (!r.ok) await fail(r);
-  return r.json();
+  const data = await r.json();
+  if (method === "GET") memo.set(path, data);
+  if (path === "/api/auth/lock" || (path === "/api/auth/status" && data && data.unlocked === false)) memo.clear();
+  return data;
 }
 
 /** Lê uma resposta NDJSON linha a linha (tokens a chegar). */

@@ -30,6 +30,7 @@ class Settings:
     ollama_chat_model: str = "qwen3:4b-instruct-2507-q4_K_M"  # sem raciocínio; medido na fase 0
     ollama_embedding_model: str = "bge-m3"  # multilingue (PT e EN)
     ollama_base_url: str = "http://localhost:11434"
+    ollama_keep_alive: int = 1800  # segundos que o Ollama mantém o modelo na memória (por omissão descarrega ao fim de 5 min)
     ollama_num_ctx: int = 8192  # janela de contexto (o Ollama usa só 2048 por omissão e cortaria o prompt)
     ollama_reasoning: bool = False  # modelos "a pensar" (qwen3…) gastam minutos a raciocinar; desligado por omissão
     max_output_tokens: int = 2048
@@ -87,6 +88,7 @@ def load_settings() -> Settings:
         ollama_chat_model=os.environ.get("DOCUCHAT_OLLAMA_CHAT_MODEL", d.ollama_chat_model),
         ollama_embedding_model=os.environ.get("DOCUCHAT_OLLAMA_EMBEDDING_MODEL", d.ollama_embedding_model),
         ollama_base_url=os.environ.get("OLLAMA_BASE_URL", d.ollama_base_url),
+        ollama_keep_alive=_int("DOCUCHAT_OLLAMA_KEEP_ALIVE", d.ollama_keep_alive),
         ollama_num_ctx=_int("DOCUCHAT_OLLAMA_NUM_CTX", d.ollama_num_ctx),
         ollama_reasoning=os.environ.get("DOCUCHAT_OLLAMA_REASONING", "0").lower() in ("1", "true", "yes"),
         max_output_tokens=_int("DOCUCHAT_MAX_OUTPUT_TOKENS", d.max_output_tokens),

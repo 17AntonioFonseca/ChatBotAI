@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { WD, api, hhmm } from "./api";
+import { WD, api, hhmm, peek } from "./api";
 import { toast } from "./drafts";
 import { Empty, Icon, Spinner, spring } from "./ui";
 
@@ -101,7 +101,7 @@ function Status({ d }: { d: Dash }) {
 }
 
 export default function Training() {
-  const [d, setD] = useState<Dash | null>(null);
+  const [d, setD] = useState<Dash | null>(() => peek<Dash>("/api/training/dashboard"));
   const [ex, setEx] = useState("");
   const [prog, setProg] = useState<any>(null);
   const [plan, setPlan] = useState<Plan | null>(null);

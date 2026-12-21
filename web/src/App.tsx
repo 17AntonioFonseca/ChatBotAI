@@ -108,9 +108,7 @@ export default function App() {
           <button className="nav-item" onClick={lock}><Icon name="lock" /><span>Bloquear</span></button>
         </nav>
         <main>
-          <AnimatePresence mode="wait">
-            <motion.div key={tab + rev} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>{page}</motion.div>
-          </AnimatePresence>
+          <motion.div key={tab + rev} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14 }}>{page}</motion.div>
         </main>
         <nav className="tabbar" aria-label="Principal">
           {TABS.map((t) => (
