@@ -1,6 +1,6 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api } from "./api";
+import { addDays, api, eventsUrl, startOfWeek } from "./api";
 import Agenda from "./Agenda";
 import Assistant from "./Assistant";
 import Docs from "./Docs";
@@ -52,6 +52,7 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "");
 
   const [offline, setOffline] = useState("");
+  const [offlineAt, setOfflineAt] = useState<number | null>(null);
   const refresh = useCallback(() => api("/api/auth/status").then((s) => { setOffline(""); setStatus(s); }).catch((e) => { setOffline(e.message); }), []);
   // Ao voltar à app (ou quando a rede regressa) tenta outra vez, sem ficar preso no ecrã de espera.
   useEffect(() => {
@@ -59,6 +60,18 @@ export default function App() {
     document.addEventListener("visibilitychange", again); window.addEventListener("online", again);
     return () => { document.removeEventListener("visibilitychange", again); window.removeEventListener("online", again); };
   }, [refresh]);
+  useEffect(() => {
+    const off = (e: Event) => setOfflineAt((e as CustomEvent<number>).detail);
+    const on = () => { setOfflineAt(null); setRev((r) => r + 1); };  // voltou a ligação: recarrega o ecrã
+    window.addEventListener("dc:offline", off); window.addEventListener("dc:online", on);
+    return () => { window.removeEventListener("dc:offline", off); window.removeEventListener("dc:online", on); };
+  }, []);
+  // Assim que o cofre abre, guarda neste aparelho o que a app mostra offline, sem precisares de visitar cada separador.
+  useEffect(() => {
+    if (!status?.unlocked || offlineAt) return;
+    const mon = startOfWeek(new Date());
+    Promise.allSettled([api("/api/today"), api("/api/agenda/tasks"), api(eventsUrl(mon)), api(eventsUrl(addDays(mon, 7))), api("/api/training/dashboard"), api("/api/training/prefs")]);
+  }, [status?.unlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { refresh(); const lock = () => setStatus((s) => s && { ...s, unlocked: false }); window.addEventListener("dc:locked", lock); return () => window.removeEventListener("dc:locked", lock); }, [refresh]);
   useEffect(() => { document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); if (theme) localStorage.setItem("theme", theme); }, [theme]);
   useEffect(() => { location.hash = tab; }, [tab]);
@@ -92,9 +105,11 @@ export default function App() {
   if (!status.unlocked) return <Unlock exists={status.exists} onDone={() => { refresh(); setRev((r) => r + 1); }} />;
 
   const page = { hoje: <Today go={setTab} />, agenda: <Agenda />, treino: <Training />, docs: <Docs />, chat: <Assistant onSaved={() => setRev((r) => r + 1)} /> }[tab] ?? <Today go={setTab} />;
+  const when = offlineAt ? new Date(offlineAt).toLocaleString("pt-PT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <LayoutGroup>
-      <div className="app">
+      {offlineAt && <div className="offline-pill" role="status">Offline · dados de {when}</div>}
+      <div className={`app ${offlineAt ? "offline" : ""}`}>
         <nav className="side" aria-label="Principal">
           <div className="brand"><i /> Personal Goat</div>
           {TABS.map((t) => (

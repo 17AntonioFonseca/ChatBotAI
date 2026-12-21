@@ -18,8 +18,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
 
   async function toggle(t: Task) {
     setD((x) => x && { ...x, tasks: x.tasks.filter((y) => y.id !== t.id) });
-    await api(`/api/agenda/tasks/${t.id}`, { method: "PUT", body: { ...t, done: true } }).catch((e) => toast(e.message));
-    toast("Tarefa concluída");
+    await api(`/api/agenda/tasks/${t.id}`, { method: "PUT", body: { ...t, done: true } }).then(() => toast("Tarefa concluída")).catch((e) => { toast(e.message); load(); });
   }
 
   if (!d) return <div className="page"><div className="skeleton" style={{ height: 56 }} /><div className="skeleton" style={{ height: 180 }} /><div className="skeleton" style={{ height: 140 }} /></div>;

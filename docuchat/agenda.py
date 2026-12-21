@@ -129,10 +129,10 @@ def _ics_rrule(rule: str) -> str:
     return re.sub(r"UNTIL=(\d{8}T\d{6})", to_utc, _normalize_rrule(rule))
 
 
-def to_ics(events: list[Event], tasks: list[Task] | tuple[Task, ...] = (), name: str = "Docu Chat") -> bytes:
+def to_ics(events: list[Event], tasks: list[Task] | tuple[Task, ...] = (), name: str = "Personal Goat") -> bytes:
     """Calendário só de leitura para subscrever no telemóvel (lembretes nativos)."""
     cal = Calendar()
-    cal.add("prodid", "-//Docu Chat//PT")
+    cal.add("prodid", "-//Personal Goat//PT")
     cal.add("version", "2.0")
     cal.add("x-wr-calname", name)
     cal.add("x-wr-timezone", "Europe/Lisbon")

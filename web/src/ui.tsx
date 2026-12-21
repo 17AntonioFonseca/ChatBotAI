@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z",
   upload: "M12 16V4m0 0-4 4m4-4 4 4M5 20h14",
   trash: "M5 7h14M10 7V4h4v3m-6 0 1 13h6l1-13",
+  edit: "M4 20h4L19 9l-4-4L4 16v4Zm9.5-13.5 4 4",
   left: "m14 6-6 6 6 6",
   right: "m10 6 6 6-6 6",
   bolt: "M13 3 5 14h6l-1 7 8-11h-6l1-7Z",

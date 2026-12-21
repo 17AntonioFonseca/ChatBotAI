@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { type Draft, type Occ, type Task, WD, addDays, api, hhmm, iso, isoTime, peek, startOfWeek } from "./api";
+import { type Draft, type Occ, type Task, WD, addDays, api, eventsUrl, hhmm, iso, isoTime, peek, startOfWeek } from "./api";
 import { QuickAdd, colorOf, toast } from "./drafts";
 import Reminders from "./Reminders";
 import { Empty, Icon, Sheet, Spinner, spring } from "./ui";
@@ -44,12 +44,37 @@ function EventForm({ day, occ, onClose, onSaved }: { day: Date; occ: Occ | null;
   );
 }
 
-function TaskRow({ t, onToggle }: { t: Task; onToggle: (t: Task) => void }) {
+function TaskRow({ t, onToggle, onEdit }: { t: Task; onToggle: (t: Task) => void; onEdit: (t: Task) => void }) {
   return (
-    <motion.button layout className="task" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring} onClick={() => onToggle(t)}>
-      <span className={`check ${t.done ? "on" : ""}`}><Icon name="check" size={14} /></span>
-      <span className={t.done ? "done" : ""}>{t.title}</span>{t.due && <span className="chip">{t.due.slice(8)}/{t.due.slice(5, 7)}</span>}
-    </motion.button>
+    <motion.div layout className="task" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring}>
+      <button className="task" style={{ flex: 1, minWidth: 0, padding: 0, textAlign: "left", color: "inherit" }} onClick={() => onToggle(t)}>
+        <span className={`check ${t.done ? "on" : ""}`}><Icon name="check" size={14} /></span>
+        <span className={t.done ? "done" : ""}>{t.title}</span>{t.due && <span className="chip">{t.due.slice(8)}/{t.due.slice(5, 7)}</span>}
+      </button>
+      <button className="icon-btn" onClick={() => onEdit(t)} aria-label={`Editar ${t.title}`}><Icon name="edit" size={16} /></button>
+    </motion.div>
+  );
+}
+
+function TaskEditor({ task, onClose, onSaved }: { task: Task; onClose: () => void; onSaved: () => void }) {
+  const [title, setTitle] = useState(task.title);
+  const [due, setDue] = useState(task.due ?? iso(new Date()));
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try { await api(`/api/agenda/tasks/${task.id}`, { method: "PUT", body: { ...task, title: title.trim(), due } }); onSaved(); onClose(); }
+    catch (e: any) { toast(e.message); } finally { setBusy(false); }
+  }
+  async function remove() {
+    try { await api(`/api/agenda/tasks/${task.id}`, { method: "DELETE" }); onSaved(); onClose(); toast("Tarefa apagada"); } catch (e: any) { toast(e.message); }
+  }
+  return (
+    <Sheet open onClose={onClose} title="Editar tarefa">
+      <label>Título<input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label>Data limite<input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>
+      <button className="btn primary" disabled={!title.trim() || !due || busy} onClick={save}>{busy ? <Spinner /> : "Guardar"}</button>
+      <button className="btn danger" onClick={remove}>Apagar</button>
+    </Sheet>
   );
 }
 
@@ -66,8 +91,6 @@ function groupTasks(tasks: Task[], today: Date) {
   ];
 }
 
-const eventsUrl = (monday: Date) => `/api/agenda/events?start=${iso(monday)}T00:00&end=${iso(addDays(monday, 7))}T00:00`;
-
 export default function Agenda() {
   const [monday, setMonday] = useState(() => startOfWeek(new Date()));
   const [occ, setOcc] = useState<Occ[] | null>(() => peek<Occ[]>(eventsUrl(startOfWeek(new Date()))));
@@ -76,6 +99,7 @@ export default function Agenda() {
   const [newTask, setNewTask] = useState("");
   const [newDue, setNewDue] = useState(() => iso(new Date()));
   const [showDone, setShowDone] = useState(false);
+  const [editing, setEditing] = useState<Task | null>(null);
 
   const load = useCallback(async () => {
     const [o, t] = await Promise.all([
@@ -92,6 +116,12 @@ export default function Agenda() {
   const todayIso = iso(new Date());
   const label = `${days[0].toLocaleDateString("pt-PT", { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString("pt-PT", { day: "numeric", month: "short" })}`;
 
+  async function subscribeCalendar() {
+    try {
+      const { path } = await api<{ path: string }>("/api/agenda/feed");
+      location.href = `webcal://${location.host}${path}`;  // o iOS abre o Calendário e pergunta se quer subscrever
+    } catch (e: any) { toast(e.message); }
+  }
   async function addTask(e: React.FormEvent) {
     e.preventDefault();
     if (!newTask.trim()) return;
@@ -100,7 +130,8 @@ export default function Agenda() {
   }
   async function toggle(t: Task) {
     setTasks((xs) => xs.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)));
-    await api(`/api/agenda/tasks/${t.id}`, { method: "PUT", body: { ...t, done: !t.done } });
+    try { await api(`/api/agenda/tasks/${t.id}`, { method: "PUT", body: { ...t, done: !t.done } }); }
+    catch (e: any) { toast(e.message); load().catch(() => {}); }
   }
   return (
     <div className="page">
@@ -142,18 +173,23 @@ export default function Agenda() {
           {groups.filter((g) => g.items.length).map((g) => (
             <div key={g.name} className="stack" style={{ gap: 4 }}>
               <span className="muted small" style={{ fontWeight: 600, letterSpacing: ".04em", textTransform: "uppercase", color: g.name === "Atrasadas" ? "var(--bad)" : undefined }}>{g.name}</span>
-              {g.items.map((t) => <TaskRow key={t.id} t={t} onToggle={toggle} />)}
+              {g.items.map((t) => <TaskRow key={t.id} t={t} onToggle={toggle} onEdit={setEditing} />)}
             </div>
           ))}
         </AnimatePresence>
         {done.length > 0 && (
           <div className="stack" style={{ gap: 4 }}>
             <button className="btn" onClick={() => setShowDone(!showDone)}>{showDone ? "Esconder" : "Mostrar"} concluídas ({done.length})</button>
-            {showDone && done.map((t) => <TaskRow key={t.id} t={t} onToggle={toggle} />)}
+            {showDone && done.map((t) => <TaskRow key={t.id} t={t} onToggle={toggle} onEdit={setEditing} />)}
           </div>
         )}
       </div>
+      <div className="card row between" style={{ gap: 12, flexWrap: "wrap" }}>
+        <p className="muted small" style={{ flex: "1 1 200px" }}>Os avisos passam a vir também do Calendário do iPhone, mesmo com o PC desligado.</p>
+        <button className="btn" onClick={subscribeCalendar}><Icon name="link" size={16} /> Adicionar ao Calendário</button>
+      </div>
       <Reminders />
+      {editing && <TaskEditor task={editing} onClose={() => setEditing(null)} onSaved={load} />}
       {form && <EventForm day={form.day} occ={form.occ} onClose={() => setForm(null)} onSaved={load} />}
     </div>
   );

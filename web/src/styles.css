@@ -188,3 +188,6 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 .hbar b { text-align: right; font-weight: 600; }
 
 .doc .reindex { flex: 1 1 100%; order: 9; }
+
+.offline-pill { position: fixed; top: calc(6px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 60; max-width: calc(100% - 24px); padding: 2px 10px; border-radius: 999px; font-size: 11px; line-height: 1.6; white-space: nowrap; text-align: center; background: color-mix(in srgb, var(--surface) 85%, transparent); border: 1px solid var(--line); color: var(--muted); backdrop-filter: blur(10px); pointer-events: none; }
+.app.offline main { padding-top: calc(34px + var(--safe-t)); }

@@ -98,3 +98,11 @@ def test_new_task_without_date_gets_today(tmp_path):
     assert t["due"] == datetime.now(TZ).date().isoformat()
     kept = c.post("/api/agenda/tasks", json={"title": "Com data", "due": "2027-01-05"}, headers=H).json()
     assert kept["due"] == "2027-01-05"
+
+
+def test_task_title_and_date_can_be_edited(tmp_path):
+    c = make_client(tmp_path)
+    t = c.post("/api/agenda/tasks", json={"title": "Antes", "due": "2026-12-20"}, headers=H).json()
+    r = c.put(f"/api/agenda/tasks/{t['id']}", json={**t, "title": "Depois", "due": "2026-12-27"}, headers=H).json()
+    assert r["title"] == "Depois" and r["due"] == "2026-12-27"
+    assert [(x["title"], x["due"]) for x in c.get("/api/agenda/tasks").json()] == [("Depois", "2026-12-27")]
