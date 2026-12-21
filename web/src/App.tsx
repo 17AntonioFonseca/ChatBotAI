@@ -51,7 +51,14 @@ export default function App() {
   const [rev, setRev] = useState(0);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "");
 
-  const refresh = useCallback(() => api("/api/auth/status").then(setStatus), []);
+  const [offline, setOffline] = useState("");
+  const refresh = useCallback(() => api("/api/auth/status").then((s) => { setOffline(""); setStatus(s); }).catch((e) => { setOffline(e.message); }), []);
+  // Ao voltar à app (ou quando a rede regressa) tenta outra vez, sem ficar preso no ecrã de espera.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", again); window.addEventListener("online", again);
+    return () => { document.removeEventListener("visibilitychange", again); window.removeEventListener("online", again); };
+  }, [refresh]);
   useEffect(() => { refresh(); const lock = () => setStatus((s) => s && { ...s, unlocked: false }); window.addEventListener("dc:locked", lock); return () => window.removeEventListener("dc:locked", lock); }, [refresh]);
   useEffect(() => { document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); if (theme) localStorage.setItem("theme", theme); }, [theme]);
   useEffect(() => { location.hash = tab; }, [tab]);
@@ -71,7 +78,17 @@ export default function App() {
     { id: "lock", label: "Bloquear cofre", icon: "lock", run: lock },
   ], []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!status) return <div className="unlock"><Spinner /></div>;
+  if (!status) return (
+    <div className="unlock">
+      {offline ? (
+        <div className="card stack" style={{ maxWidth: 360, textAlign: "center" }}>
+          <h3>Sem ligação</h3>
+          <p className="muted">{offline}</p>
+          <button className="btn primary" style={{ justifyContent: "center" }} onClick={refresh}>Tentar de novo</button>
+        </div>
+      ) : <Spinner />}
+    </div>
+  );
   if (!status.unlocked) return <Unlock exists={status.exists} onDone={() => { refresh(); setRev((r) => r + 1); }} />;
 
   const page = { hoje: <Today go={setTab} />, agenda: <Agenda />, treino: <Training />, docs: <Docs />, chat: <Assistant onSaved={() => setRev((r) => r + 1)} /> }[tab] ?? <Today go={setTab} />;

@@ -12,12 +12,22 @@ async function fail(r: Response): Promise<never> {
 }
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
-  const r = await fetch(path, {
-    method: init.method ?? (init.body || init.form ? "POST" : "GET"),
-    headers: init.form ? HEADERS : { ...HEADERS, "Content-Type": "application/json" },
-    body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
-    credentials: "same-origin",
-  });
+  const method = init.method ?? (init.body || init.form ? "POST" : "GET");
+  // Só as leituras têm limite de tempo; gravar, enviar ficheiros e pedir ao modelo podem demorar.
+  const ctl = method === "GET" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 15000) : 0;
+  let r: Response;
+  try {
+    r = await fetch(path, {
+      method,
+      headers: init.form ? HEADERS : { ...HEADERS, "Content-Type": "application/json" },
+      body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
+      credentials: "same-origin",
+      signal: ctl?.signal,
+    });
+  } catch {
+    throw new ApiError(0, "Não consegui ligar ao servidor. O PC está ligado e o Tailscale ativo?");
+  } finally { clearTimeout(timer); }
   if (!r.ok) await fail(r);
   return r.json();
 }
