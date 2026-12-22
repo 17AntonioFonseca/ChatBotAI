@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Draft, api, hhmm } from "./api";
+import { type Draft, api, hhmm } from "../api";
 import { Icon, KIND_COLOR, Sheet, Spinner } from "./ui";
 
 export const toast = (text: string) => window.dispatchEvent(new CustomEvent("dc:toast", { detail: text }));

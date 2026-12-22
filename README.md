@@ -21,6 +21,18 @@ cd web; npm install; npm run build; cd ..
 python -m server              # http://127.0.0.1:8000
 ```
 
+### Instalar como app
+
+- **PC (Chrome ou Edge)**: abre `http://127.0.0.1:8000` e clica em **Instalar app** (barra lateral, ecrã Hoje ou Ctrl+K). Fica com janela e ícone próprios, e atalhos para cada área com o botão direito. Para o servidor arrancar com o Windows: `.\scripts\instalar-arranque.ps1`.
+- **Android (Chrome)**: prepara o Tailscale (passos 1 a 3 abaixo), abre o endereço `https://` e toca em **Instalar**.
+- **iPhone/iPad**: segue os passos abaixo.
+
+Sem ligação ao PC, a app abre com a última versão de Hoje, Agenda e Treino, só para consulta. Quando há uma versão nova, aparece um aviso com o botão **Atualizar**. Os documentos e o chat precisam do servidor ligado.
+
+### Duas interfaces
+
+A interface nova (`web/src/app/`) tem gráficos 3D e movimento ligado ao scroll. A anterior continua completa em `web/src/classic/`. Para trocar: lupa (ou Ctrl+K) → **Voltar à interface clássica**; na clássica, o botão **Mudar para a interface nova** está no fundo de cada página. A escolha fica guardada em cada aparelho.
+
 ### No iPhone (privado, com HTTPS e lembretes)
 
 1. Instala o [Tailscale](https://tailscale.com/download) no PC e no iPhone (App Store) e entra com a mesma conta. No painel de administração do Tailscale, ativa **MagicDNS** e **HTTPS Certificates**.

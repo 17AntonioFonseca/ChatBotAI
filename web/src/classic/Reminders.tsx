@@ -1,0 +1,52 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { toast } from "./drafts";
+import { isIOS, standalone } from "../pwa";
+import { Icon, Spinner } from "./ui";
+
+const b64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+
+export default function Reminders() {
+  const [on, setOn] = useState<boolean | null>(null);  // null = ainda a verificar
+  const [busy, setBusy] = useState(false);
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+  useEffect(() => {
+    if (!supported) { setOn(false); return; }
+    navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()).then(async (s) => {
+      const ok = !!s && Notification.permission === "granted";
+      setOn(ok);
+      if (ok) await api("/api/push/subscribe", { body: s!.toJSON() });  // volta a registar no servidor (idempotente)
+    }).catch(() => setOn(false));
+  }, [supported]);
+
+  async function enable() {
+    setBusy(true);
+    try {
+      if ((await Notification.requestPermission()) !== "granted") throw new Error("Permissão recusada. Ativa as notificações nas definições do aparelho.");
+      const reg = await navigator.serviceWorker.ready;
+      const { key } = await api<{ key: string }>("/api/push/key");
+      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) }));
+      await api("/api/push/subscribe", { body: sub.toJSON() });
+      setOn(true);
+      toast("Lembretes ativados neste aparelho");
+    } catch (e: any) { toast(e.message); } finally { setBusy(false); }
+  }
+  let hint = "";
+  if (!window.isSecureContext) hint = "As notificações precisam de HTTPS. Abre a app pelo endereço https do Tailscale.";
+  else if (isIOS && !standalone) hint = "No iPhone: toca em Partilhar → “Adicionar ao ecrã principal” e abre a app a partir desse ícone. Só assim o iOS permite notificações.";
+  else if (!supported) hint = "Este navegador não suporta notificações.";
+
+  // Só aparece quando este aparelho ainda não tem lembretes (por exemplo, num endereço novo); depois de ativos, desaparece.
+  if (on !== false || (!hint && !supported)) return null;
+  return (
+    <div className="card stack">
+      <h3>Lembretes</h3>
+      <p className="muted small">Ativa os avisos antes de cada evento e o resumo das tarefas às 8h neste aparelho. Funcionam enquanto o cofre estiver aberto no servidor.</p>
+      {hint && <p className="warn">{hint}</p>}
+      <div className="row">
+        <button className="btn primary" onClick={enable} disabled={busy || !!hint}>{busy ? <Spinner /> : <Icon name="bolt" size={16} />} Ativar lembretes</button>
+      </div>
+    </div>
+  );
+}

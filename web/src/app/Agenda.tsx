@@ -1,9 +1,9 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
-import { type Draft, type Occ, type Task, WD, addDays, api, eventsUrl, hhmm, iso, isoTime, peek, startOfWeek } from "./api";
+import { AnimatePresence, type MotionValue, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Draft, type Occ, type Task, WD, addDays, api, eventsUrl, hhmm, iso, isoTime, peek, startOfWeek } from "../api";
 import { QuickAdd, colorOf, toast } from "./drafts";
 import Reminders from "./Reminders";
-import { Empty, Icon, Sheet, Spinner, spring } from "./ui";
+import { Empty, Hero, Icon, Reveal, Sheet, Spinner, spring } from "./ui";
 
 const KINDS = ["aula", "reunião", "entrega", "consulta", "treino", "tarefa", "pessoal"];
 
@@ -91,6 +91,63 @@ function groupTasks(tasks: Task[], today: Date) {
   ];
 }
 
+/** Um dia do baralho: fica de frente ao centro e roda para trás à medida que se afasta. */
+function DaySlot({ x, i, step, onCenter, children }: { x: MotionValue<number>; i: number; step: number; onCenter: () => void; children: ReactNode }) {
+  const still = useReducedMotion();
+  const off = useTransform(x, (v) => Math.max(-3, Math.min(3, i - v / step)));
+  const rotateY = useTransform(off, (o) => (still ? 0 : Math.max(-1, Math.min(1, o)) * -32));
+  const scale = useTransform(off, (o) => (still ? 1 : 1 - Math.min(Math.abs(o), 2) * 0.07));
+  const z = useTransform(off, (o) => (still ? 0 : -Math.min(Math.abs(o), 2) * 70));
+  const opacity = useTransform(off, (o) => 1 - Math.min(Math.abs(o), 3) * 0.17);
+  return <div className="day-slot" onClick={() => { if (Math.abs(off.get()) > 0.5) onCenter(); }}><motion.div style={{ rotateY, scale, z, opacity, transformPerspective: 1000, height: "100%" }}>{children}</motion.div></div>;
+}
+
+function Deck({ days, occ, onEvent, onNew }: { days: Date[]; occ: Occ[]; onEvent: (d: Date, o: Occ) => void; onNew: (d: Date) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const today = iso(new Date());
+  const [step, setStep] = useState(320);
+  const [center, setCenter] = useState(() => Math.max(0, days.findIndex((d) => iso(d) === today)));
+  const { scrollX } = useScroll({ container: box });
+  const go = (i: number, smooth = true) => box.current?.scrollTo({ left: i * step, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const measure = () => { const [a, b] = el.querySelectorAll<HTMLElement>(".day-slot"); setStep(b.offsetLeft - a.offsetLeft); };
+    const ro = new ResizeObserver(measure); ro.observe(el); measure();
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => { go(center, false); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => scrollX.on("change", (v) => setCenter(Math.max(0, Math.min(6, Math.round(v / step))))), [scrollX, step]);
+  const of = (d: Date) => occ.filter((o) => o.start.startsWith(iso(d)));
+  return (
+    <>
+      <div className="strip" role="group" aria-label="Dias da semana">
+        {days.map((d, i) => (
+          <button key={i} className={`${i === center ? "on" : ""} ${iso(d) === today ? "today" : ""}`} onClick={() => go(i)} aria-pressed={i === center} aria-label={`${d.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric" })}, ${of(d).length} eventos`}>
+            {i === center && <motion.span layoutId="strip-pill" className="strip-pill" transition={spring} />}
+            <small>{WD[i]}</small><b>{d.getDate()}</b>
+            <span className="dots">{of(d).slice(0, 4).map((o) => <i key={o.event_id + o.start} style={{ background: colorOf(o.kind) }} />)}</span>
+          </button>))}
+      </div>
+      <div className="deck" ref={box}>
+        {days.map((d, i) => (
+          <DaySlot key={i} x={scrollX} i={i} step={step} onCenter={() => go(i)}>
+            <div className={`day ${iso(d) === today ? "today" : ""}`}>
+              <div className="day-head"><b>{d.getDate()}</b><span>{d.toLocaleDateString("pt-PT", { weekday: "long" })}</span>
+                <button className="round" onClick={() => onNew(d)} aria-label={`Novo evento em ${WD[i]}`}><Icon name="plus" size={18} /></button></div>
+              <div className="day-list">
+                {of(d).map((o) => (
+                  <button key={o.event_id + o.start} className="slot" style={{ "--kind": colorOf(o.kind) } as React.CSSProperties} onClick={() => onEvent(d, o)}>
+                    <span>{hhmm(o.start)}–{hhmm(o.end)}</span><strong>{o.title}</strong>
+                  </button>))}
+                {of(d).length === 0 && <p className="muted small">Dia livre</p>}
+              </div>
+            </div>
+          </DaySlot>))}
+      </div>
+    </>
+  );
+}
+
 export default function Agenda() {
   const [monday, setMonday] = useState(() => startOfWeek(new Date()));
   const [occ, setOcc] = useState<Occ[] | null>(() => peek<Occ[]>(eventsUrl(startOfWeek(new Date()))));
@@ -134,39 +191,25 @@ export default function Agenda() {
     catch (e: any) { toast(e.message); load().catch(() => {}); }
   }
   return (
-    <div className="page">
-      <div className="page-head">
-        <div><h1>Agenda</h1><p className="muted">{label}</p></div>
-        <div className="row">
-          <button className="icon-btn" onClick={() => setMonday(addDays(monday, -7))} aria-label="Semana anterior"><Icon name="left" /></button>
-          <button className="btn" onClick={() => setMonday(startOfWeek(new Date()))}>Hoje</button>
-          <button className="icon-btn" onClick={() => setMonday(addDays(monday, 7))} aria-label="Semana seguinte"><Icon name="right" /></button>
+    <>
+      <Hero title="Agenda" sub={label}>
+        <div className="hero-actions">
+          <div className="stepper">
+            <button onClick={() => setMonday(addDays(monday, -7))} aria-label="Semana anterior"><Icon name="left" /></button>
+            <button onClick={() => setMonday(startOfWeek(new Date()))}>Hoje</button>
+            <button onClick={() => setMonday(addDays(monday, 7))} aria-label="Semana seguinte"><Icon name="right" /></button>
+          </div>
           <button className="btn primary" onClick={() => setForm({ day: new Date(), occ: null })}><Icon name="plus" size={18} /> Evento</button>
         </div>
-      </div>
-      <QuickAdd onSaved={load} />
-      {occ === null ? <div className="skeleton" style={{ height: 260 }} /> : (
-        <AnimatePresence mode="wait">
-          <motion.div key={iso(monday)} className="week" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-            {days.map((d, i) => {
-              const list = occ.filter((o) => o.start.startsWith(iso(d)));
-              return (
-                <div key={i} className={`day ${iso(d) === todayIso ? "today" : ""}`}>
-                  <div className="day-head"><span>{WD[i]}</span><b>{d.getDate()}</b></div>
-                  {list.map((o) => (
-                    <button key={o.event_id + o.start} className="pill" style={{ borderColor: colorOf(o.kind), textAlign: "left" }} onClick={() => setForm({ day: d, occ: o })}>
-                      <b>{hhmm(o.start)}</b> {o.title}
-                    </button>
-                  ))}
-                  <button className="icon-btn" style={{ marginTop: "auto", width: 28, height: 28 }} onClick={() => setForm({ day: d, occ: null })} aria-label={`Novo evento em ${WD[i]}`}><Icon name="plus" size={14} /></button>
-                </div>
-              );
-            })}
-          </motion.div>
-        </AnimatePresence>
+      </Hero>
+      {occ === null ? <div className="skeleton" style={{ height: 420 }} /> : (
+        <motion.div key={iso(monday)} className="bleed" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring}>
+          <Deck days={days} occ={occ} onEvent={(d, o) => setForm({ day: d, occ: o })} onNew={(d) => setForm({ day: d, occ: null })} />
+        </motion.div>
       )}
-      <div className="card stack">
-        <h3>Tarefas</h3>
+      <Reveal><QuickAdd onSaved={load} /></Reveal>
+      <Reveal className="card stack">
+        <h2>Tarefas</h2>
         <form onSubmit={addTask} className="row" style={{ flexWrap: "wrap" }}><input value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="Nova tarefa" aria-label="Nova tarefa" style={{ flex: "1 1 100%" }} /><input type="date" value={newDue} onChange={(e) => setNewDue(e.target.value)} aria-label="Data limite" required style={{ flex: 1, minWidth: 0 }} /><button className="btn" disabled={!newTask.trim() || !newDue}>Adicionar</button></form>
         {tasks.length === 0 && <Empty icon="check" title="Sem tarefas" hint="Escreve acima e escolhe a data limite." />}
         <AnimatePresence initial={false}>
@@ -183,14 +226,14 @@ export default function Agenda() {
             {showDone && done.map((t) => <TaskRow key={t.id} t={t} onToggle={toggle} onEdit={setEditing} />)}
           </div>
         )}
-      </div>
-      <div className="card row between" style={{ gap: 12, flexWrap: "wrap" }}>
+      </Reveal>
+      <Reveal className="card row between">
         <p className="muted small" style={{ flex: "1 1 200px" }}>Os avisos passam a vir também do Calendário do iPhone, mesmo com o PC desligado.</p>
         <button className="btn" onClick={subscribeCalendar}><Icon name="link" size={16} /> Adicionar ao Calendário</button>
-      </div>
+      </Reveal>
       <Reminders />
       {editing && <TaskEditor task={editing} onClose={() => setEditing(null)} onSaved={load} />}
       {form && <EventForm day={form.day} occ={form.occ} onClose={() => setForm(null)} onSaved={load} />}
-    </div>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { type Draft, stream } from "./api";
+import { type Draft, stream } from "../api";
 import { DraftReview, toast } from "./drafts";
 import { Icon, spring } from "./ui";
 

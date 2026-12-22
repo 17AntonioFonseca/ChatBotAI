@@ -1,8 +1,11 @@
 import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
-import "./styles.css";
+import { startServiceWorker } from "./pwa";
+import { currentUi } from "./uimode";
+
+// Cada interface traz os seus próprios estilos, por isso só se carrega a que está em uso.
+const { default: App } = await (currentUi() === "classica" ? import("./classic/App") : import("./app/App"));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -10,4 +13,4 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if (import.meta.env.PROD) startServiceWorker();

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,6 +20,7 @@ from .state import AppState, Throttled
 
 COOKIE = "dc_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+mimetypes.add_type("application/manifest+json", ".webmanifest")  # o Windows não conhece este tipo
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 
 
@@ -110,7 +112,10 @@ def create_app(settings: Settings | None = None, *, llm_factory=None, embeddings
         def spa(path: str):
             file = (static / path).resolve()
             if path and file.is_file() and static.resolve() in file.parents:
-                return FileResponse(file)
+                # nomes fixos (sw.js, manifesto, ícones): o navegador confirma sempre se mudaram
+                return FileResponse(file, headers={"Cache-Control": "no-cache"})
+            if Path(path).suffix:
+                raise HTTPException(404, "Ficheiro não encontrado.")  # nunca devolver a página no lugar de um ícone ou script
             return FileResponse(static / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app

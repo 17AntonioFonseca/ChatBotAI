@@ -1,10 +1,10 @@
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, peek } from "./api";
+import { api, peek } from "../api";
 import Chat from "./Chat";
 import { toast } from "./drafts";
 import { EnginePicker, useEngine } from "./engine";
-import { Empty, Icon, Spinner, spring } from "./ui";
+import { Empty, Hero, Icon, Reveal, Spinner, Tilt, spring } from "./ui";
 
 interface Doc { id: string; name: string; ext: string; units: number; ocr_units: number; tags: string[]; engine: "gemini" | "ollama" }
 
@@ -45,34 +45,37 @@ export default function Docs() {
   const toggle = (d: Doc) => d.engine === engine && setSel((s) => (s.includes(d.id) ? s.filter((x) => x !== d.id) : [...s, d.id]));
 
   return (
-    <div className="page">
-      <div className="stack"><h1>Documentos</h1><p className="muted">Cifrados no teu computador. Escolhe o motor antes de adicionar ficheiros e antes de conversar: um ficheiro indexado com o Ollama nunca sai do teu PC.</p>
-        <EnginePicker label="Motor para novos ficheiros e conversa" /></div>
+    <>
+      <Hero title="Documentos" sub="Cifrados no teu computador. O que indexares com o Ollama nunca sai do teu PC." />
+      <Reveal className="stack"><EnginePicker label="Motor para novos ficheiros e conversa" />
       <div className={`drop ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files); }}>
         <input ref={input} type="file" multiple hidden accept=".pdf,.docx,.xlsx,.txt,.md,.png,.jpg,.jpeg" onChange={(e) => e.target.files && upload(e.target.files)} />
         <button className="btn" onClick={() => input.current?.click()} disabled={busy}>{busy ? <Spinner /> : <Icon name="upload" size={16} />} Adicionar com {engine === "ollama" ? "Ollama (privado)" : "Gemini"}</button>
         <p className="small" style={{ marginTop: 8 }}>PDF, Word, Excel, texto ou imagens. Também podes largar aqui.</p>
       </div>
-      {docs === null ? <div className="skeleton" style={{ height: 120 }} /> : docs.length === 0 ? <Empty icon="docs" title="Ainda sem documentos" hint="Adiciona um PDF para começares a fazer perguntas." /> : (
-        <div>
+      </Reveal>
+      {docs === null ? <div className="skeleton" style={{ height: 180 }} /> : docs.length === 0 ? <Empty icon="docs" title="Ainda sem documentos" hint="Adiciona um PDF para começares a fazer perguntas." /> : (
+        <div className="shelf"><AnimatePresence>
           {docs.map((d, i) => {
-            const usable = d.engine === engine;
+            const usable = d.engine === engine, on = sel.includes(d.id);
             return (
-              <motion.div key={d.id} className={`doc ${sel.includes(d.id) ? "sel" : ""} ${usable ? "" : "off"}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: usable ? 1 : 0.4, y: 0 }} transition={{ ...spring, delay: i * 0.03 }}
-                onClick={() => toggle(d)} role="checkbox" aria-checked={sel.includes(d.id)} aria-disabled={!usable} tabIndex={0} onKeyDown={(e) => (e.key === " " || e.key === "Enter") && toggle(d)}>
-                <span className={`check ${sel.includes(d.id) ? "on" : ""}`}><Icon name="check" size={13} /></span>
-                <div style={{ flex: "1 1 140px", minWidth: 0 }}><strong style={{ fontWeight: 550, overflowWrap: "anywhere" }}>{d.name}</strong>
-                  <div className="muted small">{d.units} {d.ext === "xlsx" ? "folhas" : "páginas"}{d.ocr_units ? ` · ${d.ocr_units} por OCR` : ""}</div></div>
-                <span className={`tag ${d.engine === "ollama" ? "ok" : "baixa"}`}>{d.engine === "ollama" ? "privado" : "gemini"}</span>
-                {!usable && <button className="btn reindex" style={{ opacity: 1 }} onClick={(e) => { e.stopPropagation(); move(d); }} disabled={busy}>Reindexar para {engine === "ollama" ? "Ollama" : "Gemini"}</button>}
-                <button className="icon-btn" onClick={(e) => { e.stopPropagation(); remove(d); }} aria-label={`Apagar ${d.name}`}><Icon name="trash" size={16} /></button>
-              </motion.div>
-            );
+              <motion.div key={d.id} layout initial={{ opacity: 0, y: 40, rotateX: 14 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ ...spring, delay: Math.min(i, 8) * 0.04 }} style={{ transformPerspective: 900 }}>
+                <Tilt className={`doc ${on ? "sel" : ""} ${usable ? "" : "off"}`}>
+                  <button className="doc-main" onClick={() => toggle(d)} role="checkbox" aria-checked={on} disabled={!usable}>
+                    <span className="doc-top"><span className="doc-ext">{d.ext.replace(".", "")}</span><span className={`check ${on ? "on" : ""}`}><Icon name="check" size={13} /></span></span>
+                    <strong>{d.name}</strong>
+                    <span className="muted small">{d.units} {d.ext.endsWith("xlsx") ? (d.units === 1 ? "folha" : "folhas") : d.units === 1 ? "página" : "páginas"}{d.ocr_units ? ` · ${d.ocr_units} por OCR` : ""}</span>
+                  </button>
+                  <div className="doc-foot"><span className={`tag ${d.engine === "ollama" ? "ok" : "baixa"}`}>{d.engine === "ollama" ? "privado" : "gemini"}</span>
+                    <button className="icon-btn" onClick={() => remove(d)} aria-label={`Apagar ${d.name}`}><Icon name="trash" size={16} /></button></div>
+                  {!usable && <button className="btn" onClick={() => move(d)} disabled={busy}>Reindexar para {engine === "ollama" ? "Ollama" : "Gemini"}</button>}
+                </Tilt>
+              </motion.div>);
           })}
-        </div>
+        </AnimatePresence></div>
       )}
       {sel.length > 0 && <Chat key={sel.join(",") + engine} endpoint="/api/docs/chat" extra={{ doc_ids: sel, provider: engine }} placeholder={`Pergunta sobre ${sel.length} documento${sel.length > 1 ? "s" : ""} (${engine === "ollama" ? "Ollama" : "Gemini"})…`} />}
-    </div>
+    </>
   );
 }

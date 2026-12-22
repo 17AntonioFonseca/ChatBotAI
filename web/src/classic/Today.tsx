@@ -1,7 +1,8 @@
 import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { type Occ, type Task, api, fmtDay, hhmm, iso, minutesLabel, peek } from "./api";
+import { type Occ, type Task, api, fmtDay, hhmm, iso, minutesLabel, peek } from "../api";
 import { QuickAdd, colorOf, toast } from "./drafts";
+import InstallCard from "./Install";
 import { Empty, Icon, spring } from "./ui";
 
 interface TodayData {
@@ -28,6 +29,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
     <motion.div className="page" initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.06 } } }}>
       {[
         <div key="h"><p className="muted">{fmtDay(new Date())}</p><h1 className="hero">{greet()}.<br /><span className="muted">{line}</span></h1></div>,
+        <InstallCard key="i" />,
         <QuickAdd key="q" onSaved={load} />,
         <div key="s" className="grid">
           <div className="card stat"><span className="muted small">Compromissos</span><b>{d.events.length}</b></div>
@@ -61,7 +63,7 @@ export default function Today({ go }: { go: (tab: string) => void }) {
             </>
           )}
         </div>,
-      ].map((el) => <motion.div key={el.key} variants={{ h: { opacity: 0, y: 14 }, s: { opacity: 1, y: 0, transition: spring } }}>{el}</motion.div>)}
+      ].map((el) => <motion.div key={el.key} className="block" variants={{ h: { opacity: 0, y: 14 }, s: { opacity: 1, y: 0, transition: spring } }}>{el}</motion.div>)}
     </motion.div>
   );
 }

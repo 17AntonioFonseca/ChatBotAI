@@ -1,13 +1,17 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { addDays, api, eventsUrl, startOfWeek } from "./api";
+import { addDays, api, eventsUrl, startOfWeek } from "../api";
 import Agenda from "./Agenda";
 import Assistant from "./Assistant";
 import Docs from "./Docs";
+import { InstallSteps } from "./Install";
 import Palette, { type Command } from "./Palette";
+import { install, useInstall, useUpdate } from "../pwa";
 import Today from "./Today";
 import Training from "./Training";
+import { switchUi } from "../uimode";
 import { Icon, Spinner, spring } from "./ui";
+import "./styles.css";
 
 const TABS = [
   { id: "hoje", label: "Hoje", icon: "today" },
@@ -51,6 +55,9 @@ export default function App() {
   const [rev, setRev] = useState(0);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") ?? "");
 
+  const installMode = useInstall();
+  const update = useUpdate();
+  const [steps, setSteps] = useState(false);
   const [offline, setOffline] = useState("");
   const [offlineAt, setOfflineAt] = useState<number | null>(null);
   const refresh = useCallback(() => api("/api/auth/status").then((s) => { setOffline(""); setStatus(s); }).catch((e) => { setOffline(e.message); }), []);
@@ -73,7 +80,9 @@ export default function App() {
     Promise.allSettled([api("/api/today"), api("/api/agenda/tasks"), api(eventsUrl(mon)), api(eventsUrl(addDays(mon, 7))), api("/api/training/dashboard"), api("/api/training/prefs")]);
   }, [status?.unlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { refresh(); const lock = () => setStatus((s) => s && { ...s, unlocked: false }); window.addEventListener("dc:locked", lock); return () => window.removeEventListener("dc:locked", lock); }, [refresh]);
-  useEffect(() => { document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); if (theme) localStorage.setItem("theme", theme); }, [theme]);
+  useEffect(() => { document.documentElement.dataset.theme = theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); if (theme) localStorage.setItem("theme", theme);
+    // A barra de título (PC) e a barra de estado (Android) seguem o tema da app.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()); }, [theme]);
   useEffect(() => { location.hash = tab; }, [tab]);
   useEffect(() => { const h = () => setTab(location.hash.slice(1) || "hoje"); window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h); }, []);
   useEffect(() => {
@@ -85,11 +94,14 @@ export default function App() {
   }, []);
 
   const lock = async () => { await api("/api/auth/lock", { method: "POST", body: {} }); refresh(); };
+  const startInstall = () => (installMode === "ios" ? setSteps(true) : install());
   const commands = useMemo<Command[]>(() => [
     ...TABS.map((t) => ({ id: t.id, label: `Ir para ${t.label}`, icon: t.icon, run: () => setTab(t.id) })),
     { id: "theme", label: "Alternar tema claro/escuro", icon: "today", run: () => setTheme((x) => ((x || document.documentElement.dataset.theme) === "dark" ? "light" : "dark")) },
+    { id: "ui", label: "Mudar para a interface nova", icon: "bolt", run: () => switchUi("nova") },
     { id: "lock", label: "Bloquear cofre", icon: "lock", run: lock },
-  ], []); // eslint-disable-line react-hooks/exhaustive-deps
+    ...(installMode === "none" ? [] : [{ id: "install", label: "Instalar a app", icon: "download", run: startInstall }]),
+  ], [installMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!status) return (
     <div className="unlock">
@@ -119,11 +131,13 @@ export default function App() {
             </button>
           ))}
           <div className="spacer" />
+          {installMode !== "none" && <button className="nav-item" onClick={startInstall}><Icon name="download" /><span>Instalar app</span></button>}
           <button className="nav-item" onClick={() => setPalette(true)}><Icon name="search" /><span>Comandos</span><span className="kbd">Ctrl K</span></button>
           <button className="nav-item" onClick={lock}><Icon name="lock" /><span>Bloquear</span></button>
         </nav>
         <main>
           <motion.div key={tab + rev} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14 }}>{page}</motion.div>
+          <p style={{ textAlign: "center", marginTop: 28 }}><button className="btn" onClick={() => switchUi("nova")}><Icon name="bolt" size={16} /> Mudar para a interface nova</button></p>
         </main>
         <nav className="tabbar" aria-label="Principal">
           {TABS.map((t) => (
@@ -137,6 +151,8 @@ export default function App() {
           ))}
         </nav>
       </div>
+      <InstallSteps open={steps} onClose={() => setSteps(false)} />
+      {update && <div className="update" role="status"><span>Há uma versão nova.</span><button className="btn primary" onClick={() => location.reload()}>Atualizar</button></div>}
       <Palette open={palette} onClose={() => setPalette(false)} commands={commands} />
       <AnimatePresence>{toastText && <motion.div className="toast" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} role="status">{toastText}</motion.div>}</AnimatePresence>
     </LayoutGroup>

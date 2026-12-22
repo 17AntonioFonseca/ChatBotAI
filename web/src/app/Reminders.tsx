@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api } from "../api";
 import { toast } from "./drafts";
+import { isIOS, standalone } from "../pwa";
 import { Icon, Spinner } from "./ui";
 
 const b64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
 
 export default function Reminders() {
   const [on, setOn] = useState<boolean | null>(null);  // null = ainda a verificar
